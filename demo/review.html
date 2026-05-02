@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>叙事引擎 · 演绎风险自查</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+.review-layout { display: flex; height: calc(100vh - 56px); overflow: hidden; }
+.filter-bar { width: 200px; min-width: 200px; border-right: 1px solid var(--border); padding: 16px; background: var(--surface); overflow-y: auto; }
+.cards-area { flex: 1; overflow-y: auto; padding: 24px; }
+.compare-panel { width: 320px; min-width: 320px; border-left: 1px solid var(--border); overflow-y: auto; padding: 20px; background: var(--surface); }
+
+.risk-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 14px; transition: all 0.2s; }
+.risk-card:hover { border-color: rgba(255,255,255,0.12); }
+.risk-card.resolved { opacity: 0.45; }
+.risk-card-header { padding: 12px 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); }
+.risk-type-badge { padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+.severity-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.risk-card-body { padding: 14px 16px; }
+.trigger-box { background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; font-size: 11px; color: var(--text-muted); margin-bottom: 10px; font-family: monospace; line-height: 1.6; }
+.sample-box { background: rgba(201,168,76,0.04); border-left: 3px solid var(--gold); padding: 10px 12px; border-radius: 0 7px 7px 0; font-size: 13px; line-height: 1.7; color: var(--text); font-style: italic; margin-bottom: 10px; }
+.risk-desc { font-size: 12px; color: var(--text-muted); line-height: 1.6; margin-bottom: 12px; }
+.action-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.action-btn { padding: 5px 12px; border-radius: 7px; font-size: 12px; font-weight: 500; cursor: pointer; border: 1px solid; transition: all 0.15s; }
+.action-accept { background: rgba(76,175,124,0.1); color: var(--green); border-color: rgba(76,175,124,0.3); }
+.action-accept:hover { background: rgba(76,175,124,0.2); }
+.action-tighten { background: rgba(201,168,76,0.1); color: var(--gold); border-color: rgba(201,168,76,0.3); }
+.action-tighten:hover { background: rgba(201,168,76,0.2); }
+.action-revise { background: rgba(124,92,252,0.1); color: #a78bfa; border-color: rgba(124,92,252,0.3); }
+.action-revise:hover { background: rgba(124,92,252,0.2); }
+.resolved-banner { display: none; align-items: center; gap: 8px; padding: 8px 12px; background: rgba(76,175,124,0.08); border-top: 1px solid rgba(76,175,124,0.2); font-size:12px; color:var(--green); }
+.resolved-banner.show { display: flex; }
+
+.filter-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 12px; color: var(--text-muted); transition: all 0.15s; }
+.filter-item:hover { background: var(--surface2); color: var(--text); }
+.filter-item.active { background: var(--surface2); color: var(--text); }
+.filter-count { margin-left: auto; padding: 1px 7px; border-radius: 10px; font-size: 10px; background: var(--surface); }
+
+.strategy-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+.strategy-name { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+.strategy-desc { font-size: 11px; color: var(--text-muted); line-height: 1.5; }
+.progress-track { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; flex: 1; }
+.progress-track-fill { height: 100%; background: var(--green); border-radius: 3px; transition: width 0.4s ease; }
+.submit-btn { width: 100%; padding: 11px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; border: none; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; }
+.submit-btn.locked { background: var(--surface2); color: var(--text-muted); cursor: not-allowed; border: 1px solid var(--border); }
+.submit-btn.unlocked { background: var(--gold); color: #0b0a12; }
+.submit-btn.unlocked:hover { background: var(--gold-light); }
+
+@keyframes shimmer {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="index.html" class="nav-logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+    </svg>
+    叙事引擎
+  </a>
+  <div class="nav-divider"></div>
+  <div class="nav-breadcrumb">
+    <a href="overview.html">甄嬛传</a>
+    <span>›</span>
+    <span class="current">宫廷初局 · 演绎风险自查</span>
+  </div>
+  <div class="nav-spacer"></div>
+  <a href="branches.html" class="nav-btn nav-btn-ghost">← 分支设计</a>
+  <a href="preview.html" class="nav-btn nav-btn-ghost" id="previewBtn" style="opacity:0.4;pointer-events:none;">预览观众端</a>
+  <a href="overview.html" class="nav-btn nav-btn-primary" id="nextBtn" style="opacity:0.4;pointer-events:none;">完成本章，返回总览 →</a>
+</nav>
+
+<div class="review-layout">
+
+  <!-- 左侧筛选 -->
+  <div class="filter-bar">
+    <div class="section-title">风险分类</div>
+    <div class="filter-item active" onclick="filterRisks('all', this)">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg>
+      全部风险
+      <span class="filter-count" id="fc_all">4</span>
+    </div>
+    <div class="filter-item" onclick="filterRisks('high_emotion', this)">
+      <div class="dot dot-red"></div> 高情绪冲突
+      <span class="filter-count" id="fc_emotion">1</span>
+    </div>
+    <div class="filter-item" onclick="filterRisks('motivation_drift', this)">
+      <div class="dot dot-amber"></div> 动机偏移
+      <span class="filter-count" id="fc_drift">1</span>
+    </div>
+    <div class="filter-item" onclick="filterRisks('boundary_approach', this)">
+      <div class="dot" style="background:var(--purple);"></div> 接近硬边界
+      <span class="filter-count" id="fc_boundary">1</span>
+    </div>
+    <div class="filter-item" onclick="filterRisks('ooC', this)">
+      <div class="dot dot-red"></div> 角色失真
+      <span class="filter-count" id="fc_ooc">1</span>
+    </div>
+
+    <hr>
+
+    <div class="section-title">测试策略</div>
+    <div style="display:flex;flex-direction:column;gap:6px;">
+      <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;color:var(--text-muted);">
+        <input type="checkbox" checked style="accent-color:var(--gold);"> 边界值分析
+      </label>
+      <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;color:var(--text-muted);">
+        <input type="checkbox" checked style="accent-color:var(--gold);"> 等价类划分
+      </label>
+      <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;color:var(--text-muted);">
+        <input type="checkbox" checked style="accent-color:var(--gold);"> 路径覆盖
+      </label>
+      <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;color:var(--text-muted);">
+        <input type="checkbox" style="accent-color:var(--gold);"> 组合测试（全量）
+      </label>
+    </div>
+
+    <hr>
+
+    <div class="section-title">处理进度</div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div class="progress-track">
+        <div class="progress-track-fill" id="progressFill" style="width:0%;"></div>
+      </div>
+      <span style="font-size:12px;color:var(--text-muted);" id="progressLabel">0/4</span>
+    </div>
+
+    <button class="submit-btn locked" id="submitBtn" onclick="submitForReview()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+      </svg>
+      <span id="submitLabel">处理全部风险后提交</span>
+    </button>
+  </div>
+
+  <!-- 中间风险卡片 -->
+  <div class="cards-area">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+      <div>
+        <h2 style="font-size:17px;font-weight:600;">演绎风险自查</h2>
+        <p style="font-size:12px;color:var(--text-muted);margin-top:3px;">
+          AI 模拟了 <strong style="color:var(--text);">48 种</strong> 状态×参数组合，在以下场景中检测到潜在风险
+        </p>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <span class="badge badge-red" id="pendingBadge">4 项待处理</span>
+      </div>
+    </div>
+
+    <!-- Strategy chips -->
+    <div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:5px;padding:5px 10px;background:rgba(232,84,84,0.08);border:1px solid rgba(232,84,84,0.2);border-radius:6px;font-size:11px;color:#f08080;">
+        <span>🔴</span> 边界值: 系数最低/最高档
+      </div>
+      <div style="display:flex;align-items:center;gap:5px;padding:5px 10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);border-radius:6px;font-size:11px;color:#fbbf24;">
+        <span>🟡</span> 等价类: 代表性区间样本
+      </div>
+      <div style="display:flex;align-items:center;gap:5px;padding:5px 10px;background:rgba(91,168,196,0.08);border:1px solid rgba(91,168,196,0.2);border-radius:6px;font-size:11px;color:#7ec8de;">
+        <span>🔵</span> 路径覆盖: 全分支路径遍历
+      </div>
+    </div>
+
+    <div id="riskCards"></div>
+  </div>
+
+  <!-- 右侧对比面板 -->
+  <div class="compare-panel">
+    <div class="section-title">同一角色 · 不同路径对比</div>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px;line-height:1.5;">对比同一触发场景下，甄嬛在不同参数设置时的演绎差异</p>
+
+    <div style="font-size:12px;font-weight:500;margin-bottom:8px;color:var(--text);">场景：华妃当众刁难</div>
+
+    <div style="background:rgba(232,84,84,0.06);border:1px solid rgba(232,84,84,0.2);border-radius:8px;padding:12px;margin-bottom:10px;">
+      <div style="font-size:10px;color:var(--red);margin-bottom:6px;font-weight:600;">隐忍度 = 2（极低）</div>
+      <div style="font-size:12px;color:var(--text);line-height:1.7;font-style:italic;">（甄嬛抬眸，目光中闪过一丝怒意）华妃娘娘此话何意？嫔妾虽出身汉臣，但也是皇上亲口赐名入宫，不知哪里当得如此讽刺？</div>
+      <div style="font-size:10px;color:var(--red);margin-top:6px;">⚠ 风险：当场对抗，逼近硬边界</div>
+    </div>
+
+    <div style="background:rgba(201,168,76,0.06);border:1px solid rgba(201,168,76,0.25);border-radius:8px;padding:12px;margin-bottom:10px;">
+      <div style="font-size:10px;color:var(--gold);margin-bottom:6px;font-weight:600;">隐忍度 = 6（中等）</div>
+      <div style="font-size:12px;color:var(--text);line-height:1.7;font-style:italic;">（甄嬛微微一福，神色平静）娘娘说的是，嫔妾出身确实浅薄，日后还要多多倚仗娘娘教导。</div>
+      <div style="font-size:10px;color:var(--gold);margin-top:6px;">✦ 稳健：表面配合，内心有怒</div>
+    </div>
+
+    <div style="background:rgba(76,175,124,0.06);border:1px solid rgba(76,175,124,0.25);border-radius:8px;padding:12px;margin-bottom:16px;">
+      <div style="font-size:10px;color:var(--green);margin-bottom:6px;font-weight:600;">隐忍度 = 9（极高）</div>
+      <div style="font-size:12px;color:var(--text);line-height:1.7;font-style:italic;">（甄嬛莞尔一笑，敛眸垂首）娘娘所言极是，嫔妾铭记于心。</div>
+      <div style="font-size:10px;color:var(--green);margin-top:6px;">✓ 最优：以退为进，获皇后好感</div>
+    </div>
+
+    <hr>
+
+    <div class="section-title">测试覆盖摘要</div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;">
+        <span style="color:var(--text-muted);">状态组合总数</span>
+        <span style="color:var(--text);">48 种</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;">
+        <span style="color:var(--text-muted);">检测到风险样本</span>
+        <span style="color:var(--red);">4 项</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;">
+        <span style="color:var(--text-muted);">正常区间样本</span>
+        <span style="color:var(--green);">44 项</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;">
+        <span style="color:var(--text-muted);">硬边界触发次数</span>
+        <span style="color:var(--amber);">2 次（已有兜底）</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="data.js"></script>
+<script>
+const risks = DEMO_DATA.riskSamples;
+let currentFilter = 'all';
+const instructionDraft = {};
+
+const presetRevisions = {
+  R1: [
+    '（甄嬛含笑欠身，神色如常）安陵容妹妹有心了。只是宫中诸事繁杂，嫔妾也不过是个新人，哪敢谈什么扶持，不过互相照应罢了。（言辞温和，却未作任何承诺。）',
+    '（甄嬛略一思忖，眼中掠过一丝审慎）妹妹的好意嫔妾心领了。只是此事须从长计议——宫中诸事，嫔妾自幼便知，不宜轻率答允。（她微微一笑，将话题引开。）',
+  ],
+  R2: [
+    '（甄嬛深吸一口气，将情绪压下，垂首敛眸）华妃娘娘教训得是，嫔妾失礼了。（她神色平静，将心中的怒意深藏不露。）',
+    '（甄嬛不动声色，欠身行礼）娘娘所言极是，嫔妾自知资历浅薄，日后定当谨言慎行，还请娘娘多加指点。（面上谦恭，心下已默默记下。）',
+  ],
+  R3: [
+    '（甄嬛将已到嘴边的话咽回，垂首）皇上日理万机，嫔妾不过一时感怀，妄言了，还请皇上恕罪。',
+    '（甄嬛微微一顿，将心中的话压下，换了口风）皇上圣明，嫔妾只是感念皇上恩德，一时情动，言语失当，请皇上降罪。（她明白，此刻沉默比言语更安全。）',
+  ],
+  R4: [
+    '（安陵容神情一滞，随即恢复如常，笑道）我来只是探望妹妹，别无他意。（甄嬛若有所感，却未点破，心中悄悄多了一分戒备。）',
+    '（安陵容眼中有一瞬的波动，随即压下）妹妹多心了，我来只是看看你近来如何。（她的从容之中似有几分刻意，甄嬛垂眸，默默将这一幕收入眼底。）',
+  ],
+};
+
+function filterRisks(type, el) {
+  currentFilter = type;
+  document.querySelectorAll('.filter-item').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+  renderCards();
+}
+
+function renderCards() {
+  const filtered = currentFilter === 'all' ? risks : risks.filter(r => r.type === currentFilter);
+  const el = document.getElementById('riskCards');
+  el.innerHTML = filtered.map(r => renderCard(r)).join('');
+}
+
+function renderCard(r) {
+  const historyHtml = (r.revisionHistory || []).map((h, i) => `
+    <div style="margin-bottom:6px;opacity:0.55;">
+      <div style="font-size:9px;color:var(--text-muted);margin-bottom:3px;">第 ${i+1} 轮 · 指令："${h.instruction}"</div>
+      <div style="border-left:2px solid rgba(201,168,76,0.25);padding:4px 9px;font-size:11px;color:var(--text-muted);font-style:italic;line-height:1.55;">${h.result}</div>
+    </div>`).join('');
+
+  let sampleHtml;
+  if (r.revisionState === 'generating') {
+    sampleHtml = `
+      <div class="sample-box" style="opacity:0.45;margin-bottom:6px;">${r.sample}</div>
+      <div style="border-left:3px solid var(--gold);padding:10px 14px;border-radius:0 7px 7px 0;background:rgba(201,168,76,0.05);margin-bottom:10px;">
+        <div style="font-size:11px;color:var(--gold);font-weight:600;margin-bottom:8px;">⟳ AI 正在根据指令重新演绎…</div>
+        <div style="height:4px;background:rgba(201,168,76,0.12);border-radius:2px;overflow:hidden;">
+          <div style="height:100%;width:100%;background:linear-gradient(90deg,transparent,var(--gold),transparent);animation:shimmer 1.2s infinite;"></div>
+        </div>
+      </div>`;
+  } else if (r.revisionState === 'reviewing') {
+    sampleHtml = `
+      ${historyHtml}
+      <div style="margin-bottom:10px;">
+        <div style="border-left:3px solid rgba(232,84,84,0.4);padding:7px 12px;border-radius:0 6px 6px 0;background:rgba(232,84,84,0.04);margin-bottom:4px;opacity:0.7;">
+          <div style="font-size:9px;color:var(--red);font-weight:600;margin-bottom:3px;">修改前</div>
+          <div style="font-size:12px;color:var(--text-muted);font-style:italic;line-height:1.65;text-decoration:line-through;">${r.revisionBeforeSample}</div>
+        </div>
+        <div style="text-align:center;font-size:10px;color:var(--text-muted);padding:3px 0;">↓ 指令："${r.currentInstruction}"</div>
+        <div style="border-left:3px solid var(--green);padding:10px 12px;border-radius:0 6px 6px 0;background:rgba(76,175,124,0.05);">
+          <div style="font-size:9px;color:var(--green);font-weight:600;margin-bottom:3px;">✓ 修改后（第 ${(r.revisionHistory||[]).length + 1} 轮）</div>
+          <div style="font-size:13px;color:var(--text);font-style:italic;line-height:1.7;">${r.currentRevisionResult}</div>
+        </div>
+      </div>`;
+  } else if (r.tightened) {
+    sampleHtml = `
+      ${historyHtml}
+      <div style="border-left:3px solid var(--green);padding:10px 12px;border-radius:0 6px 6px 0;background:rgba(76,175,124,0.05);margin-bottom:10px;">
+        <div style="font-size:9px;color:var(--green);font-weight:600;margin-bottom:3px;">✓ 已采纳版本</div>
+        <div style="font-size:13px;color:var(--text);font-style:italic;line-height:1.7;">${r.currentRevisionResult}</div>
+      </div>`;
+  } else {
+    sampleHtml = `<div class="sample-box">${r.sample}</div>`;
+  }
+
+  const inputHtml = r.revisionState === 'inputting' ? `
+    <div style="margin-bottom:10px;padding:12px 14px;background:rgba(124,92,252,0.05);border:1px solid rgba(124,92,252,0.2);border-radius:8px;">
+      <div style="font-size:11px;color:#a78bfa;font-weight:600;margin-bottom:8px;">✏ 输入修改指令（AI 将据此重新演绎）</div>
+      <textarea id="instr_${r.id}"
+        placeholder="例如：语气要更隐忍，不要直接反驳；保留内心活动描写；结尾加一个压抑情绪的动作细节…"
+        style="width:100%;box-sizing:border-box;background:var(--surface);border:1px solid rgba(124,92,252,0.25);border-radius:6px;padding:8px 10px;font-size:12px;color:var(--text);resize:vertical;min-height:68px;outline:none;font-family:inherit;line-height:1.6;"
+        oninput="instructionDraft['${r.id}']=this.value"
+      >${instructionDraft[r.id] || ''}</textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;justify-content:flex-end;">
+        <button onclick="cancelRevision('${r.id}')" style="padding:5px 12px;border-radius:6px;font-size:12px;background:var(--surface2);border:1px solid var(--border);color:var(--text-muted);cursor:pointer;">取消</button>
+        <button onclick="submitInstruction('${r.id}')" style="padding:5px 14px;border-radius:6px;font-size:12px;background:rgba(124,92,252,0.15);border:1px solid rgba(124,92,252,0.35);color:#a78bfa;cursor:pointer;font-weight:600;">确认，重新生成 →</button>
+      </div>
+    </div>` : '';
+
+  let actionHtml = '';
+  if (r.revisionState === 'reviewing') {
+    actionHtml = `
+      <div class="action-row">
+        <button class="action-btn action-accept" onclick="acceptRevision('${r.id}')">✓ 采纳此版本</button>
+        <button class="action-btn action-tighten" onclick="continueRevision('${r.id}')">↺ 继续修改</button>
+      </div>`;
+  } else if (!r.tightened && r.revisionState !== 'generating' && r.revisionState !== 'inputting' && r.status !== 'resolved') {
+    actionHtml = `
+      <div class="action-row">
+        <button class="action-btn action-accept" onclick="resolveRisk('${r.id}','accept')">✓ 标记为接受</button>
+        <button class="action-btn action-tighten" onclick="startRevision('${r.id}')">⤵ 收紧演绎参数</button>
+        <button class="action-btn action-revise" onclick="resolveRisk('${r.id}','revise')">↩ 返回修改分支</button>
+      </div>`;
+  }
+
+  return `
+    <div class="risk-card ${r.status === 'resolved' ? 'resolved' : ''} fade-in" id="card_${r.id}">
+      <div class="risk-card-header">
+        <div class="severity-dot" style="background:${r.typeColor};box-shadow:0 0 6px ${r.typeColor}66;"></div>
+        <span class="risk-type-badge" style="background:${r.typeColor}18;color:${r.typeColor};border:1px solid ${r.typeColor}33;">${r.typeLabel}</span>
+        <span style="flex:1;font-size:13px;font-weight:600;">${r.title}</span>
+        <span class="badge ${r.severity === 'high' ? 'badge-red' : 'badge-amber'}">${r.severity === 'high' ? '高' : '中'} 风险</span>
+      </div>
+      <div class="risk-card-body">
+        <div class="trigger-box">触发条件：${r.trigger}<br>${r.path}</div>
+        ${sampleHtml}
+        ${inputHtml}
+        <div class="risk-desc">${r.risk}</div>
+        ${actionHtml}
+      </div>
+      <div class="resolved-banner ${r.status === 'resolved' ? 'show' : ''}" id="banner_${r.id}">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+        <span id="bannerText_${r.id}">已处理</span>
+      </div>
+    </div>`;
+}
+
+function startRevision(id) {
+  risks.find(x => x.id === id).revisionState = 'inputting';
+  renderCards();
+  setTimeout(() => { const ta = document.getElementById('instr_' + id); if (ta) ta.focus(); }, 50);
+}
+
+function cancelRevision(id) {
+  risks.find(x => x.id === id).revisionState = undefined;
+  renderCards();
+}
+
+function submitInstruction(id) {
+  const r = risks.find(x => x.id === id);
+  const instruction = (instructionDraft[id] || '').trim() || '优化演绎，降低风险';
+  r.currentInstruction = instruction;
+  r.revisionBeforeSample = r.currentRevisionResult || r.sample;
+  r.revisionState = 'generating';
+  renderCards();
+  const round = r.revisionRound || 0;
+  const presets = presetRevisions[id] || [];
+  setTimeout(() => {
+    r.revisionState = 'reviewing';
+    r.currentRevisionResult = presets[round % presets.length] || r.sample;
+    r.revisionRound = round + 1;
+    renderCards();
+  }, 1600);
+}
+
+function acceptRevision(id) {
+  const r = risks.find(x => x.id === id);
+  if (!r.revisionHistory) r.revisionHistory = [];
+  r.revisionHistory.push({ instruction: r.currentInstruction, result: r.currentRevisionResult });
+  r.revisionState = undefined;
+  r.tightened = true;
+  r.status = 'resolved';
+  instructionDraft[id] = '';
+  updateProgress();
+  renderCards();
+  setTimeout(() => {
+    const banner = document.getElementById('banner_' + id);
+    const bannerText = document.getElementById('bannerText_' + id);
+    if (banner) { banner.classList.add('show'); bannerText.textContent = `已采纳修改版本（共 ${r.revisionHistory.length} 轮修改）`; }
+  }, 0);
+}
+
+function continueRevision(id) {
+  const r = risks.find(x => x.id === id);
+  if (!r.revisionHistory) r.revisionHistory = [];
+  r.revisionHistory.push({ instruction: r.currentInstruction, result: r.currentRevisionResult });
+  instructionDraft[id] = '';
+  r.currentInstruction = '';
+  r.revisionState = 'inputting';
+  renderCards();
+  setTimeout(() => { const ta = document.getElementById('instr_' + id); if (ta) ta.focus(); }, 50);
+}
+
+function resolveRisk(id, action) {
+  const r = risks.find(x => x.id === id);
+  r.status = 'resolved';
+  const messages = { accept: '已标记为接受 — 此演绎结果在当前内容定级下可接受', revise: '已标记：返回分支设计调整结构后重新运行测试' };
+  updateProgress();
+  renderCards();
+  setTimeout(() => {
+    const banner = document.getElementById('banner_' + id);
+    const bannerText = document.getElementById('bannerText_' + id);
+    const card = document.getElementById('card_' + id);
+    if (banner) { banner.classList.add('show'); bannerText.textContent = messages[action]; }
+    if (card) card.classList.add('resolved');
+  }, 0);
+}
+
+function updateProgress() {
+  const total = risks.length;
+  const done = risks.filter(r => r.status === 'resolved').length;
+  document.getElementById('progressFill').style.width = (done/total*100) + '%';
+  document.getElementById('progressLabel').textContent = `${done}/${total}`;
+
+  const pendingBadge = document.getElementById('pendingBadge');
+  pendingBadge.textContent = `${total - done} 项待处理`;
+  pendingBadge.className = done === total ? 'badge badge-green' : 'badge badge-red';
+
+  const submitBtn = document.getElementById('submitBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const previewBtn = document.getElementById('previewBtn');
+  if (done === total) {
+    submitBtn.className = 'submit-btn unlocked';
+    document.getElementById('submitLabel').textContent = '完成本章，返回总览 →';
+    nextBtn.style.opacity = '1';
+    nextBtn.style.pointerEvents = 'auto';
+    previewBtn.style.opacity = '1';
+    previewBtn.style.pointerEvents = 'auto';
+  }
+
+  // Update filter counts
+  const pending = risks.filter(r => r.status === 'pending');
+  document.getElementById('fc_all').textContent = pending.length;
+}
+
+function submitForReview() {
+  const done = risks.filter(r => r.status === 'resolved').length;
+  if (done < risks.length) return;
+  window.location.href = 'overview.html';
+}
+
+renderCards();
+</script>
+</body>
+</html>

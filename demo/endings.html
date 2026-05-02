@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>叙事引擎 · 选择结局走向</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+.endings-layout { display: grid; grid-template-columns: 1fr 320px; height: calc(100vh - 56px); }
+
+/* 左侧：结局卡片 */
+.endings-main { overflow-y: auto; padding: 36px 40px 80px; }
+.ending-card { border: 1px solid var(--border); border-radius: 14px; padding: 20px; background: var(--surface2); cursor: pointer; transition: all 0.2s; margin-bottom: 12px; }
+.ending-card:hover { border-color: rgba(255,255,255,0.12); background: rgba(255,255,255,0.025); }
+.ending-card.checked { border-color: var(--ec); background: rgba(var(--ecr), 0.06); }
+.ending-type-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; margin-bottom: 12px; }
+.ending-check { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s; }
+.ending-check.on { border-color: var(--ec); background: var(--ec); }
+.ending-condition { font-size: 11px; color: var(--text-dim); padding: 8px 11px; background: var(--surface); border-radius: 8px; margin: 10px 0; line-height: 1.6; }
+.ending-source { display: flex; align-items: flex-start; gap: 6px; font-size: 11px; color: var(--text-muted); margin-top: 10px; line-height: 1.6; }
+
+/* 右侧：确认面板 */
+.endings-sidebar { border-left: 1px solid var(--border); padding: 28px 24px; background: var(--surface); display: flex; flex-direction: column; overflow-y: auto; }
+.selected-endings-list { flex: 1; }
+.selected-ending-item { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+.selected-ending-item:last-child { border-bottom: none; }
+.sel-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.confirm-btn { width: 100%; padding: 14px; border-radius: 12px; background: linear-gradient(135deg, #c9a84c, #e8c96a); color: #0b0a12; border: none; font-size: 14px; font-weight: 700; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 20px; }
+.confirm-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(201,168,76,0.3); }
+.confirm-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="index.html" class="nav-logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+    </svg>
+    叙事引擎
+  </a>
+  <div class="nav-divider"></div>
+  <div class="nav-breadcrumb">
+    <a href="index.html">我的项目</a>
+    <span>›</span>
+    <span class="current">新建项目 · 选择结局走向</span>
+  </div>
+  <div class="nav-spacer"></div>
+  <a href="upload.html" class="nav-btn nav-btn-ghost">← 返回文本分析</a>
+</nav>
+
+<div class="endings-layout">
+
+  <!-- 左侧：结局卡片 -->
+  <div class="endings-main">
+    <div style="margin-bottom: 28px;">
+      <h2 style="font-size:20px; font-weight:600; margin-bottom:8px;">选择整体结局走向</h2>
+      <p style="font-size:13px; color:var(--text-muted); line-height:1.7; max-width:600px;">
+        AI 从全文叙事弧线中识别出以下结局候选。勾选你认可的结局作为本作的收束目标——后续每条分支线的终点，都将指向其中之一。可多选，但至少保留一个 True End 作为主线。
+      </p>
+    </div>
+    <div id="endingGrid"></div>
+    <div style="padding:14px 16px; background:rgba(122,120,144,0.06); border:1px solid var(--border); border-radius:10px; font-size:12px; color:var(--text-muted); line-height:1.7;">
+      <strong style="color:var(--text); display:block; margin-bottom:4px;">关于涌现结局</strong>
+      以上为 AI 预设结局，在后续章节结构化过程中，系统还会在特定叙事节点提示是否开辟额外结局方向（如不可逆的悲剧选择）。涌现结局将由创作者在当时的叙事语境中决策。
+    </div>
+  </div>
+
+  <!-- 右侧：确认面板 -->
+  <div class="endings-sidebar">
+    <div class="section-title" style="margin-bottom:14px;">已选结局</div>
+    <div id="selectedList" class="selected-endings-list"></div>
+
+    <div style="padding:12px 14px; background:rgba(201,168,76,0.06); border:1px solid rgba(201,168,76,0.2); border-radius:10px; font-size:12px; color:var(--text-muted); line-height:1.6; margin-top:16px;">
+      <strong style="color:var(--gold); display:block; margin-bottom:4px;">已确认 <span id="endingCount">3</span> 个结局方向</strong>
+      各章节分支设计将自动以这些结局为收束锚点，给出触发条件建议。
+    </div>
+
+    <button class="confirm-btn" id="confirmBtn" onclick="window.location.href='profile.html?from=setup'">
+      下一步：确认角色画像
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <polyline points="9 18 15 12 9 6"/>
+      </svg>
+    </button>
+  </div>
+
+</div>
+
+<script>
+const ENDINGS = [
+  {
+    id: 'e_true',
+    typeLabel: 'True End', typeIcon: '⭐', typeColor: '#c9a84c', typeRgb: '201,168,76',
+    title: '浴火自立 · 太后掌权',
+    desc: '甄嬛从宫廷弱者蜕变为权谋者，以退为进完成最终的身份收束，以太后之位掌控全局。叙事弧线最完整，高度贴合二创精神内核。',
+    condition: '皇上宠爱度 ≥ 80 · 宫中声望 ≥ 70 · 道德倾向 ≥ 65',
+    source: '主角在身份压迫下寻求自立的根本矛盾——这是全作最核心的叙事命题',
+    checked: true,
+  },
+  {
+    id: 'e_good1',
+    typeLabel: 'Good End', typeIcon: '◎', typeColor: '#5ba8c4', typeRgb: '91,168,196',
+    title: '情缘两全 · 与果郡王出走',
+    desc: '甄嬛选择情感而非权力，与果郡王出走塞外。替代型代入体验的核心浪漫路线，让观众以甄嬛身份获得原著中未曾实现的结局。',
+    condition: '对果郡王好感度 ≥ 80 · 与皇上关系值 ≤ 60',
+    source: '果郡王与甄嬛的情感线——是全作中唯一超越政治博弈的叙事维度',
+    checked: true,
+  },
+  {
+    id: 'e_good2',
+    typeLabel: 'Good End', typeIcon: '◎', typeColor: '#4caf7c', typeRgb: '76,175,124',
+    title: '宠妃平稳 · 皇恩护身',
+    desc: '以真情与才华获得皇上真心宠爱，在皇权庇护下化解外部威胁，获得阶段性安稳，但政治格局并未根本改变。',
+    condition: '皇上宠爱度 ≥ 85 · 与皇后关系值 ≥ 50',
+    source: '主角与皇帝的情感线——是唯一可以超越政治角力的路径',
+    checked: true,
+  },
+  {
+    id: 'e_bad1',
+    typeLabel: 'Bad End', typeIcon: '✕', typeColor: '#e85454', typeRgb: '232,84,84',
+    title: '含冤出宫 · 离散结局',
+    desc: '与华妃正面交锋矛盾激化，宫中孤立无援，最终在持续打压下失去皇恩，含冤被迫离宫。',
+    condition: '与华妃关系值 ≤ 20（因多章节冲突选择累积触发）',
+    source: '受辱后选择当场还击将激活此结局线，为分支设计提供代价锚点',
+    checked: false,
+  },
+  {
+    id: 'e_bad2',
+    typeLabel: 'Bad End', typeIcon: '✕', typeColor: '#9f7ecb', typeRgb: '159,126,203',
+    title: '棋子命运 · 失去自我',
+    desc: '被皇后拉拢利用，成为宫廷政治的工具。即使短期安稳，最终主角失去独立意志，沦为他人棋子，本质上是悲剧。',
+    condition: '道德倾向 ≤ 30 · 对安陵容信任度 ≤ 30',
+    source: '皇后相召章节——选择依附皇后将逐步激活这条结局线',
+    checked: false,
+  },
+];
+
+const checked = new Set(ENDINGS.filter(e => e.checked).map(e => e.id));
+
+function render() {
+  const grid = document.getElementById('endingGrid');
+  grid.innerHTML = ENDINGS.map(e => `
+    <div class="ending-card ${checked.has(e.id) ? 'checked' : ''}"
+         style="--ec:${e.typeColor}; --ecr:${e.typeRgb};"
+         onclick="toggle('${e.id}')">
+      <div style="display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:12px;">
+        <div class="ending-type-badge" style="background:rgba(${e.typeRgb},0.12); color:${e.typeColor}; border:1px solid rgba(${e.typeRgb},0.3);">
+          ${e.typeIcon} ${e.typeLabel}
+        </div>
+        <div class="ending-check ${checked.has(e.id) ? 'on' : ''}">
+          ${checked.has(e.id) ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#0b0a12" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>` : ''}
+        </div>
+      </div>
+      <div style="font-size:15px; font-weight:600; margin-bottom:8px;">${e.title}</div>
+      <div style="font-size:13px; color:var(--text-muted); line-height:1.7; margin-bottom:4px;">${e.desc}</div>
+      <div class="ending-condition"><span style="color:var(--text-muted); font-weight:500;">触发条件：</span>${e.condition}</div>
+      <div class="ending-source">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:2px;"><path d="M9 9l3-3 3 3M12 6v12"/></svg>
+        <span>${e.source}</span>
+      </div>
+    </div>
+  `).join('');
+
+  const selectedList = document.getElementById('selectedList');
+  const selectedItems = ENDINGS.filter(e => checked.has(e.id));
+  if (selectedItems.length === 0) {
+    selectedList.innerHTML = `<div style="font-size:12px; color:var(--text-dim); padding:12px 0;">尚未选择任何结局</div>`;
+  } else {
+    selectedList.innerHTML = selectedItems.map(e => `
+      <div class="selected-ending-item">
+        <div class="sel-dot" style="background:${e.typeColor};"></div>
+        <div style="flex:1; min-width:0;">
+          <div style="font-size:11px; color:${e.typeColor}; font-weight:600;">${e.typeIcon} ${e.typeLabel}</div>
+          <div style="font-size:12px; color:var(--text); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${e.title}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('endingCount').textContent = checked.size;
+  document.getElementById('confirmBtn').disabled = checked.size === 0;
+}
+
+function toggle(id) {
+  if (checked.has(id)) checked.delete(id);
+  else checked.add(id);
+  render();
+}
+
+render();
+</script>
+</body>
+</html>

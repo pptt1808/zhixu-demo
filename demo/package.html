@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>叙事引擎 · 叙事配置包</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+.package-layout { display: flex; height: calc(100vh - 56px); overflow: hidden; }
+.layers-panel { width: 360px; min-width: 360px; overflow-y: auto; padding: 24px; border-right: 1px solid var(--border); }
+.detail-panel { flex: 1; overflow-y: auto; padding: 24px; }
+.submit-panel { width: 260px; min-width: 260px; border-left: 1px solid var(--border); padding: 20px; background: var(--surface); overflow-y: auto; }
+
+.layer-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px; overflow: hidden; transition: all 0.2s; cursor: pointer; }
+.layer-card:hover { border-color: rgba(201,168,76,0.3); }
+.layer-card.active { border-color: var(--gold); }
+.layer-header { padding: 14px 16px; display: flex; align-items: center; gap: 12px; }
+.layer-icon { font-size: 20px; }
+.layer-info { flex: 1; }
+.layer-name { font-size: 13px; font-weight: 600; }
+.layer-source { font-size: 11px; margin-top: 2px; }
+.layer-source.human { color: #7ec8de; }
+.layer-source.system { color: #a78bfa; }
+.layer-source.approved { color: var(--green); }
+.chevron { transition: transform 0.2s; font-size: 12px; color: var(--text-muted); }
+.chevron.open { transform: rotate(90deg); }
+.layer-body { padding: 0 16px 14px; display: none; border-top: 1px solid var(--border); margin-top: 0; }
+.layer-body.open { display: block; padding-top: 12px; }
+.layer-item { display: flex; align-items: center; gap: 7px; padding: 4px 0; font-size: 12px; color: var(--text-muted); }
+.layer-item::before { content: '·'; color: var(--gold); flex-shrink: 0; }
+
+.arch-diagram { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+.arch-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 8px; margin-bottom: 6px; }
+.arch-arrow { text-align: center; color: var(--text-dim); font-size: 12px; padding: 2px 0; }
+.arch-left { background: rgba(124,92,252,0.08); border: 1px solid rgba(124,92,252,0.2); }
+.arch-mid { background: rgba(201,168,76,0.08); border: 1px solid rgba(201,168,76,0.2); }
+.arch-right { background: rgba(76,175,124,0.08); border: 1px solid rgba(76,175,124,0.2); }
+.arch-icon { font-size: 18px; }
+.arch-label { font-size: 12px; font-weight: 600; }
+.arch-desc { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+
+.interface-row { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+.interface-key { color: #7ec8de; font-family: monospace; min-width: 140px; }
+.interface-type { color: #a78bfa; font-family: monospace; }
+.interface-desc { color: var(--text-muted); }
+
+.version-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: rgba(201,168,76,0.08); border: 1px solid rgba(201,168,76,0.25); border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--gold); margin-bottom: 16px; }
+.deploy-btn { width: 100%; padding: 12px; border-radius: 10px; font-size: 14px; font-weight: 600; background: var(--gold); color: #0b0a12; border: none; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; }
+.deploy-btn:hover { background: var(--gold-light); }
+.export-btn { width: 100%; padding: 10px; border-radius: 10px; font-size: 13px; background: var(--surface2); color: var(--text); border: 1px solid var(--border); cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.export-btn:hover { border-color: var(--gold); color: var(--gold); }
+.stat-mini { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 12px; border-bottom: 1px solid var(--border); }
+.stat-mini:last-child { border-bottom: none; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="index.html" class="nav-logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+    </svg>
+    叙事引擎
+  </a>
+  <div class="nav-divider"></div>
+  <div class="nav-breadcrumb">
+    <a href="overview.html">甄嬛传</a>
+    <span>›</span>
+    <span class="current">宫廷初局 · 叙事配置包</span>
+  </div>
+  <div class="nav-spacer"></div>
+  <a href="review.html" class="nav-btn nav-btn-ghost">← 风险自查</a>
+  <a href="preview.html" class="nav-btn nav-btn-primary">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="3"/><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
+    </svg>
+    预览观众端体验 →
+  </a>
+</nav>
+
+<div class="package-layout">
+
+  <!-- 左侧：五层结构 -->
+  <div class="layers-panel">
+    <div class="version-badge">
+      📦 甄嬛传 · 宫廷初局 &nbsp; v1.0.2
+    </div>
+    <div style="font-size:12px; color:var(--text-muted); margin-bottom:18px; line-height:1.6;">
+      此配置包由腾讯视频平台的<strong style="color:var(--text);">运行时系统</strong>加载执行——系统负责状态维护、节点路由与 prompt 组装，<strong style="color:var(--text);">运行时 AI</strong> 接收组装好的 prompt 生成角色演绎响应。
+    </div>
+
+    <div class="section-title">六层结构详情</div>
+    <div id="layersList"></div>
+  </div>
+
+  <!-- 中间：架构说明 + 接口预览 -->
+  <div class="detail-panel">
+    <h2 style="font-size:17px; font-weight:600; margin-bottom:6px;">系统架构与接口说明</h2>
+    <p style="font-size:12px; color:var(--text-muted); margin-bottom:20px;">配置包与腾讯视频 AI 运行时的关系</p>
+
+    <!-- 架构图 -->
+    <div class="arch-diagram">
+      <div class="section-title" style="margin-bottom:14px;">系统位置示意</div>
+      <div class="arch-row arch-left">
+        <div class="arch-icon">🛠</div>
+        <div>
+          <div class="arch-label" style="color:#a78bfa;">本平台（创作工具）</div>
+          <div class="arch-desc">创作 · 约束设计 · 风险自查 · 输出配置包</div>
+        </div>
+      </div>
+      <div class="arch-arrow">↓ 输出 Narrative Config Package</div>
+      <div class="arch-row arch-mid">
+        <div class="arch-icon">📦</div>
+        <div>
+          <div class="arch-label" style="color:var(--gold);">叙事配置包（本文件）</div>
+          <div class="arch-desc">六层结构 · 含 Prompt 组装规范 · 运行时系统按此组装调用</div>
+        </div>
+      </div>
+      <div class="arch-arrow">↓ 加载（运行时系统读取配置包）</div>
+      <div class="arch-row arch-right">
+        <div class="arch-icon">⚙️</div>
+        <div>
+          <div class="arch-label" style="color:var(--green);">运行时系统（腾讯视频）</div>
+          <div class="arch-desc">加载配置包 · 维护状态变量 · 路由节点 · 组装 prompt</div>
+        </div>
+      </div>
+      <div class="arch-arrow">↓ 传递组装好的 prompt</div>
+      <div class="arch-row" style="background:rgba(91,168,196,0.08);border:1px solid rgba(91,168,196,0.2);">
+        <div class="arch-icon">🤖</div>
+        <div>
+          <div class="arch-label" style="color:#7ec8de;">运行时 AI（腾讯视频）</div>
+          <div class="arch-desc">接收 prompt · 生成角色演绎响应 · 自身无状态</div>
+        </div>
+      </div>
+      <div class="arch-arrow">↓ 实时输出</div>
+      <div class="arch-row" style="background:rgba(91,168,196,0.08);border:1px solid rgba(91,168,196,0.2);">
+        <div class="arch-icon">🎬</div>
+        <div>
+          <div class="arch-label" style="color:#7ec8de;">观众端互动体验</div>
+          <div class="arch-desc">选项交互 · 自然语言对话 · 状态驱动演绎差异</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 接口预览 -->
+    <div style="background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:20px;">
+      <div class="section-title" style="margin-bottom:14px;">运行时接口定义（节选）</div>
+      <div style="font-family:monospace; font-size:11px; color:var(--text-muted); margin-bottom:14px;">
+        POST /narrative/session/init &nbsp; Content-Type: application/json
+      </div>
+      <div class="interface-row">
+        <span class="interface-key">config_package_id</span>
+        <span class="interface-type">string</span>
+        <span class="interface-desc">配置包唯一标识符</span>
+      </div>
+      <div class="interface-row">
+        <span class="interface-key">session_id</span>
+        <span class="interface-type">string</span>
+        <span class="interface-desc">本次观看会话 ID</span>
+      </div>
+      <div class="interface-row">
+        <span class="interface-key">viewer_choice</span>
+        <span class="interface-type">enum | string</span>
+        <span class="interface-desc">观众选项选择 or 自然语言输入</span>
+      </div>
+      <div class="interface-row">
+        <span class="interface-key">state_snapshot</span>
+        <span class="interface-type">object</span>
+        <span class="interface-desc">当前全部状态变量快照</span>
+      </div>
+      <div class="interface-row">
+        <span class="interface-key">→ narrative_response</span>
+        <span class="interface-type">string</span>
+        <span class="interface-desc">返回：角色演绎文本</span>
+      </div>
+      <div class="interface-row">
+        <span class="interface-key">→ next_node_id</span>
+        <span class="interface-type">string</span>
+        <span class="interface-desc">返回：下一叙事节点</span>
+      </div>
+      <div class="interface-row">
+        <span class="interface-key">→ state_delta</span>
+        <span class="interface-type">object</span>
+        <span class="interface-desc">返回：状态变量变化量</span>
+      </div>
+      <div class="interface-row" style="border:none;">
+        <span class="interface-key">→ safety_triggered</span>
+        <span class="interface-type">boolean</span>
+        <span class="interface-desc">是否触发兜底策略</span>
+      </div>
+    </div>
+
+    <!-- 交付物二：下游制作素材包 -->
+    <div style="background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:20px; margin-top:16px;">
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+        <div class="section-title" style="margin:0;">交付物二：下游制作素材包</div>
+        <span style="font-size:10px; padding:2px 8px; border-radius:20px; background:rgba(91,168,196,0.1); color:#7ec8de; border:1px solid rgba(91,168,196,0.25);">面向制作团队</span>
+      </div>
+      <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px; line-height:1.6;">
+        供 AI 视频生成工具或人工制作团队使用，包含从叙事定义中提取的制作侧材料，与叙事配置包独立导出。
+      </p>
+      <div style="display:flex; flex-direction:column; gap:5px;">
+        <div class="layer-item">分场景 / 分节点台词文本（按节点 ID 拆分）</div>
+        <div class="layer-item">角色情绪与表演指引（结构化描述）</div>
+        <div class="layer-item">场景氛围描述与视觉风格建议</div>
+        <div class="layer-item">分支差异点对比说明（不同路径的表现差异）</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右侧：发布操作 -->
+  <div class="submit-panel">
+    <div class="section-title">配置包信息</div>
+    <div style="display:flex; flex-direction:column; gap:0;">
+      <div class="stat-mini"><span style="color:var(--text-muted);">版本</span><span>v1.0.2</span></div>
+      <div class="stat-mini"><span style="color:var(--text-muted);">生成时间</span><span>2026-04-25</span></div>
+      <div class="stat-mini"><span style="color:var(--text-muted);">IP</span><span>甄嬛传</span></div>
+      <div class="stat-mini"><span style="color:var(--text-muted);">章节</span><span>宫廷初局</span></div>
+      <div class="stat-mini"><span style="color:var(--text-muted);">角色数</span><span>7</span></div>
+      <div class="stat-mini"><span style="color:var(--text-muted);">节点数</span><span>12</span></div>
+      <div class="stat-mini"><span style="color:var(--text-muted);">状态变量</span><span>8</span></div>
+      <div class="stat-mini"><span style="color:var(--text-muted);">硬边界规则</span><span>28 条</span></div>
+      <div class="stat-mini"><span style="color:var(--text-muted);">审查状态</span><span class="badge badge-green">✓ 已通过</span></div>
+    </div>
+
+    <hr>
+
+    <div style="padding:10px 12px; background:rgba(76,175,124,0.08); border:1px solid rgba(76,175,124,0.2); border-radius:8px; margin-bottom:16px;">
+      <div style="font-size:11px; color:var(--green); font-weight:600; margin-bottom:4px;">✓ 可部署状态</div>
+      <div style="font-size:11px; color:var(--text-muted);">所有风险项已处理，审查通过，配置包可注入运行环境。</div>
+    </div>
+
+    <button class="deploy-btn" onclick="deploy()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+      </svg>
+      注入腾讯视频运行时
+    </button>
+
+    <button class="export-btn" onclick="exportJSON()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      导出叙事配置包 JSON
+    </button>
+
+    <button class="export-btn" onclick="exportProduction()" style="margin-top:6px;">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>
+      </svg>
+      导出下游制作素材包
+    </button>
+
+    <hr>
+
+    <div class="section-title">快速跳转</div>
+    <div style="display:flex; flex-direction:column; gap:6px;">
+      <a href="profile.html" class="btn btn-ghost btn-sm">🎭 角色画像</a>
+      <a href="script.html" class="btn btn-ghost btn-sm">📜 剧本结构</a>
+      <a href="branches.html" class="btn btn-ghost btn-sm">🗺️ 分支设计</a>
+      <a href="review.html" class="btn btn-ghost btn-sm">🔍 风险自查</a>
+      <a href="preview.html" class="btn btn-ghost btn-sm">🎬 观众端预览</a>
+    </div>
+  </div>
+
+</div>
+
+<script src="data.js"></script>
+<script>
+const layers = DEMO_DATA.configPackage.layers;
+let openLayer = null;
+
+function renderLayers() {
+  const el = document.getElementById('layersList');
+  el.innerHTML = layers.map((l, i) => {
+    const isOpen = openLayer === l.id;
+    const sourceClass = { '人工设定': 'human', '系统生成': 'system', '审查批准': 'approved' }[l.source] || 'human';
+    const sourceLabel = { '人工设定': '👤 人工设定', '系统生成': '🤖 系统生成', '审查批准': '✓ 审查批准' }[l.source];
+    return `
+      <div class="layer-card ${openLayer === l.id ? 'active' : ''}" onclick="toggleLayer('${l.id}')">
+        <div class="layer-header">
+          <span class="layer-icon">${l.icon}</span>
+          <div class="layer-info">
+            <div class="layer-name">L${i+1} · ${l.name}</div>
+            <div class="layer-source ${sourceClass}">${sourceLabel}</div>
+          </div>
+          <span class="chevron ${isOpen ? 'open' : ''}">›</span>
+        </div>
+        <div class="layer-body ${isOpen ? 'open' : ''}">
+          <p style="font-size:12px; color:var(--text-muted); line-height:1.6; margin-bottom:10px;">${l.summary}</p>
+          ${l.items.map(item => `<div class="layer-item">${item}</div>`).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleLayer(id) {
+  openLayer = openLayer === id ? null : id;
+  renderLayers();
+}
+
+function deploy() {
+  const btn = document.querySelector('.deploy-btn');
+  btn.textContent = '⟳ 注入中…';
+  btn.disabled = true;
+  setTimeout(() => {
+    btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> 已成功注入运行环境`;
+    btn.style.background = 'var(--green)';
+    setTimeout(() => window.location.href = 'preview.html', 1000);
+  }, 1800);
+}
+
+function exportJSON() {
+  alert('配置包 JSON 文件导出演示：\n\n文件名：zhuanhuan_gongtingchuju_v1.0.2.narrative.json\n大小：约 142 KB\n\n实际部署时，此文件将直接提交给腾讯视频运行时系统。');
+}
+
+function exportProduction() {
+  alert('下游制作素材包导出演示：\n\n文件名：zhuanhuan_gongtingchuju_production.zip\n包含：\n• 分场景台词文本（12 节点 × 多分支）\n• 角色表演指引（7 角色）\n• 场景视觉建议\n• 分支差异对比说明\n\n可直接提交 AI 视频生成工具或制作团队使用。');
+}
+
+renderLayers();
+// 默认展开第一层
+openLayer = 'L1';
+renderLayers();
+</script>
+</body>
+</html>

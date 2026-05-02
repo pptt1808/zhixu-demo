@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>叙事引擎 · 角色画像</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+.char-sidebar { width: 200px; min-width: 200px; }
+.main-area { flex: 1; overflow-y: auto; padding: 24px 28px; }
+.preview-panel { width: 300px; min-width: 300px; }
+.char-header { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+.char-avatar-lg { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; }
+.char-name-lg { font-size: 20px; font-weight: 600; }
+.char-role-lg { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.lock-section { display: flex; flex-direction: column; gap: 8px; }
+.constraint-grid { display: flex; flex-direction: column; gap: 20px; }
+.preview-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; font-size: 13px; line-height: 1.7; color: var(--text); min-height: 80px; position: relative; }
+.preview-label { font-size: 11px; color: var(--text-muted); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.preview-label::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--green); display: inline-block; }
+.preview-label.updating::before { background: var(--amber); animation: blink 0.8s infinite; }
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+.tier-indicator { display: flex; gap: 4px; align-items: center; margin-top: 8px; }
+.tier-dot { width: 20px; height: 4px; border-radius: 2px; background: var(--border); transition: background 0.3s; }
+.tier-dot.active { background: var(--gold); }
+.tier-label { font-size: 10px; color: var(--text-muted); }
+.calibrate-btn { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: rgba(124,92,252,0.1); border: 1px solid rgba(124,92,252,0.25); border-radius: 8px; color: #a78bfa; font-size: 12px; cursor: pointer; transition: all 0.15s; width: 100%; justify-content: center; margin-bottom: 16px; }
+.calibrate-btn:hover { background: rgba(124,92,252,0.2); }
+.calibrate-result { background: rgba(124,92,252,0.05); border: 1px solid rgba(124,92,252,0.2); border-radius: 10px; padding: 14px; font-size: 12px; line-height: 1.7; display: none; }
+.calibrate-result.show { display: block; }
+.calibrate-item { display: flex; align-items: baseline; gap: 6px; padding: 4px 0; }
+.calibrate-item .name { color: var(--text-muted); min-width: 90px; }
+.calibrate-item .arrow { color: #a78bfa; }
+.calibrate-item .val { color: var(--gold); font-weight: 600; }
+.calibrate-item .reason { color: var(--text-muted); font-size: 11px; }
+.expr-option { display: flex; gap: 6px; flex-wrap: wrap; }
+.expr-tag { padding: 4px 10px; border-radius: 20px; border: 1px solid var(--border); font-size: 12px; cursor: pointer; transition: all 0.15s; color: var(--text-muted); }
+.expr-tag:hover { border-color: var(--gold); color: var(--gold); }
+.expr-tag.selected { border-color: var(--gold); color: var(--gold); background: rgba(201,168,76,0.1); }
+.progress-ring { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: conic-gradient(var(--gold) 0%, var(--surface2) 0%); transition: background 0.3s; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="index.html" class="nav-logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+    </svg>
+    叙事引擎
+  </a>
+  <div class="nav-divider"></div>
+  <div class="nav-breadcrumb">
+    <a href="overview.html">甄嬛传</a>
+    <span>›</span>
+    <span class="current" id="navCurrent">宫廷初局 · 角色画像</span>
+  </div>
+  <div class="nav-spacer"></div>
+  <a id="navNextBtn" href="script.html" class="nav-btn nav-btn-primary">下一步：作品导入 →</a>
+</nav>
+
+<script>
+(function() {
+  const isSetup = new URLSearchParams(location.search).get('from') === 'setup';
+  if (isSetup) {
+    document.getElementById('navCurrent').textContent = '新建项目 · 角色画像';
+    const btn = document.getElementById('navNextBtn');
+    btn.href = 'overview.html';
+    btn.textContent = '完成配置，进入作品总览 →';
+  }
+})();
+</script>
+
+<div class="page" style="height:calc(100vh - 56px);">
+
+  <!-- 角色列表侧边栏 -->
+  <div class="sidebar char-sidebar">
+    <div class="section-title">角色列表</div>
+    <div id="charList"></div>
+  </div>
+
+  <!-- 主内容区 -->
+  <div class="main-area" id="mainArea">
+    <!-- 由 JS 渲染 -->
+  </div>
+
+  <!-- 右侧预览面板 -->
+  <div class="panel preview-panel" style="padding:20px;">
+    <div class="section-title">实时演绎预览</div>
+
+    <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">测试场景</div>
+    <div style="background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:13px; color:var(--text); margin-bottom:12px; line-height:1.6;">
+      华妃当众讽刺甄嬛出身汉臣，言辞刻薄，众目睽睽之下，甄嬛将如何回应？
+    </div>
+
+    <div class="preview-label" id="previewLabel">基于当前参数生成</div>
+    <div class="preview-box" id="previewText">
+      拖动左侧「隐忍度」滑块，实时查看甄嬛的回应变化。
+    </div>
+
+    <div style="margin-top:14px;">
+      <div style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">当前隐忍度档位</div>
+      <div class="tier-indicator">
+        <div class="tier-dot" id="td1"></div>
+        <div class="tier-dot" id="td2"></div>
+        <div class="tier-dot" id="td3"></div>
+        <div class="tier-dot" id="td4"></div>
+        <div class="tier-dot" id="td5"></div>
+        <span class="tier-label" id="tierLabel" style="margin-left:6px;">—</span>
+      </div>
+    </div>
+
+    <hr>
+
+    <div class="section-title">参数快照</div>
+    <div id="paramSnapshot" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+    <hr>
+
+    <div class="section-title" style="margin-bottom:10px;">剧本自动推导系数</div>
+    <button class="calibrate-btn" id="calibrateBtn" onclick="showCalibration()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+      </svg>
+      从剧本推导初始系数建议
+    </button>
+    <div class="calibrate-result" id="calibrateResult">
+      <div style="font-size:11px; color:#a78bfa; margin-bottom:10px;">📊 基于剧本分析结果（甄嬛传前10集，2847段对话）</div>
+      <div class="calibrate-item">
+        <span class="name">隐忍度</span>
+        <span class="arrow">→</span>
+        <span class="val">6.0</span>
+        <span class="reason">/ 在12处冲突场景中，8次选择隐忍或转移</span>
+      </div>
+      <div class="calibrate-item">
+        <span class="name">心机深度</span>
+        <span class="arrow">→</span>
+        <span class="val">5.5</span>
+        <span class="reason">/ 7次主动布局，但动机多为自保</span>
+      </div>
+      <div class="calibrate-item">
+        <span class="name">对皇上情感</span>
+        <span class="arrow">→</span>
+        <span class="val">7.0</span>
+        <span class="reason">/ 初期情感真挚，少有功利性</span>
+      </div>
+      <div class="calibrate-item">
+        <span class="name">守护意识</span>
+        <span class="arrow">→</span>
+        <span class="val">8.0</span>
+        <span class="reason">/ 3次不惜暴露自身护安陵容</span>
+      </div>
+      <div style="margin-top:10px; display:flex; gap:8px;">
+        <button class="btn btn-secondary btn-xs" onclick="applyCalibration()">应用建议值</button>
+        <button class="btn btn-ghost btn-xs" onclick="document.getElementById('calibrateResult').classList.remove('show')">关闭</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="data.js"></script>
+<script>
+const chars = DEMO_DATA.characters;
+let currentChar = chars[0];
+let currentTab = 'hard';
+
+// ── 渲染角色列表 ──
+function renderCharList() {
+  const list = document.getElementById('charList');
+  list.innerHTML = chars.map((c, i) => `
+    <div class="char-item ${c.id === currentChar.id ? 'active' : ''}" onclick="selectChar(${i})">
+      <div class="char-avatar" style="background:${c.color}20; color:${c.color}; font-size:14px;">${c.initial}</div>
+      <div>
+        <div class="char-name">${c.name}</div>
+        <div class="char-role text-xs">${c.role}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectChar(idx) {
+  currentChar = chars[idx];
+  renderCharList();
+  renderMain();
+}
+
+// ── 渲染主内容 ──
+function renderMain() {
+  const main = document.getElementById('mainArea');
+  main.innerHTML = `
+    <div class="char-header">
+      <div class="char-avatar-lg" style="background:${currentChar.color}22; color:${currentChar.color};">${currentChar.initial}</div>
+      <div>
+        <div class="char-name-lg">${currentChar.name}</div>
+        <div class="char-role-lg">${currentChar.role} · 甄嬛传</div>
+      </div>
+      <div style="margin-left:auto; display:flex; gap:8px;">
+        <span class="badge badge-gray">硬边界 ${currentChar.hardBoundaries.length} 条</span>
+        <span class="badge badge-gray">软约束 ${currentChar.softConstraints.length} 项</span>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab ${currentTab==='hard'?'active':''}" onclick="switchTab('hard')">硬边界</div>
+      <div class="tab ${currentTab==='soft'?'active':''}" onclick="switchTab('soft')">软约束系数</div>
+      <div class="tab ${currentTab==='expr'?'active':''}" onclick="switchTab('expr')">演绎参数</div>
+    </div>
+
+    <div id="tabContent" class="fade-in"></div>
+  `;
+  renderTab();
+  renderSnapshot();
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  renderMain();
+}
+
+function renderTab() {
+  const el = document.getElementById('tabContent');
+  if (currentTab === 'hard') {
+    el.innerHTML = `
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:16px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#e85454" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span style="font-size:12px; color:var(--red);">以下规则由 IP 方锁定，不可修改</span>
+      </div>
+      <div class="lock-section">
+        ${currentChar.hardBoundaries.map(b => `
+          <div class="lock-card">
+            <svg class="lock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <span style="font-size:13px; line-height:1.6; color:var(--text-muted);">${b}</span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } else if (currentTab === 'soft') {
+    el.innerHTML = `
+      <div style="font-size:12px; color:var(--text-muted); margin-bottom:20px; padding:10px 12px; background:rgba(201,168,76,0.05); border-radius:8px; border-left:2px solid var(--gold);">
+        拖动滑块调整系数，右侧预览面板将实时展示对甄嬛演绎风格的影响。
+      </div>
+      <div class="constraint-grid">
+        ${currentChar.softConstraints.map((c, i) => `
+          <div class="slider-wrap">
+            <div class="slider-header">
+              <span class="slider-name">${c.name}</span>
+              <span class="slider-value" id="val_${c.id}">${c.value}</span>
+            </div>
+            ${c.desc ? `<div class="slider-desc">${c.desc}</div>` : ''}
+            <input type="range" min="0" max="10" value="${c.value}" id="slider_${c.id}"
+              oninput="onSlider('${c.id}', this.value, ${i})"
+            />
+            ${c.low ? `<div class="slider-effect" id="effect_${c.id}">${getEffectText(c, c.value)}</div>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } else {
+    el.innerHTML = `
+      <div style="font-size:12px; color:var(--text-muted); margin-bottom:20px; padding:10px 12px; background:rgba(124,92,252,0.05); border-radius:8px; border-left:2px solid rgba(124,92,252,0.4);">
+        演绎参数控制角色的表达风格，对合规判断影响最小，主要提升沉浸感。
+      </div>
+      ${currentChar.expressiveParams.length > 0 ? currentChar.expressiveParams.map((p, pi) => `
+        <div style="margin-bottom:20px;">
+          <div style="font-size:13px; font-weight:500; margin-bottom:10px;">${p.name}</div>
+          <div class="expr-option">
+            ${p.options.map((opt, oi) => `
+              <div class="expr-tag ${p.selected === oi ? 'selected' : ''}"
+                onclick="selectExpr(${pi}, ${oi})">${opt}</div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('') : '<div style="color:var(--text-muted); font-size:13px;">当前角色暂无演绎参数配置。</div>'}
+    `;
+  }
+}
+
+function getEffectText(c, val) {
+  const v = parseInt(val);
+  if (v <= 3) return `📍 当前：${c.low}`;
+  if (v <= 7) return `📍 当前：${c.mid}`;
+  return `📍 当前：${c.high}`;
+}
+
+function onSlider(id, val, idx) {
+  document.getElementById('val_' + id).textContent = val;
+  const c = currentChar.softConstraints.find(x => x.id === id);
+  if (c && c.low) {
+    document.getElementById('effect_' + id).textContent = getEffectText(c, val);
+  }
+  currentChar.softConstraints[idx].value = parseInt(val);
+  renderSnapshot();
+  // 如果是隐忍度，更新预览
+  if (id === 'renren') updatePreview(val);
+}
+
+function updatePreview(val) {
+  const v = parseInt(val);
+  const label = document.getElementById('previewLabel');
+  label.className = 'preview-label updating';
+  setTimeout(() => {
+    label.className = 'preview-label';
+    const text = document.getElementById('previewText');
+    const res = currentChar.previewResponses;
+    if (v <= 3) {
+      text.textContent = res.low || '（暂无低值预览）';
+      setTier(v, '低 — 情绪外露，可能当场反击');
+    } else if (v <= 7) {
+      text.textContent = res.mid || '（暂无中值预览）';
+      setTier(v, '中 — 表面平静，内心有怒');
+    } else {
+      text.textContent = res.high || '（暂无高值预览）';
+      setTier(v, '高 — 喜怒不形于色，以退为进');
+    }
+  }, 300);
+}
+
+function setTier(val, label) {
+  const filled = Math.round(val / 2);
+  for (let i = 1; i <= 5; i++) {
+    document.getElementById('td' + i).className = 'tier-dot' + (i <= filled ? ' active' : '');
+  }
+  document.getElementById('tierLabel').textContent = label;
+}
+
+function selectExpr(pi, oi) {
+  currentChar.expressiveParams[pi].selected = oi;
+  renderTab();
+}
+
+function renderSnapshot() {
+  const el = document.getElementById('paramSnapshot');
+  el.innerHTML = currentChar.softConstraints.map(c => `
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:12px; color:var(--text-muted);">${c.name}</span>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <div style="width:60px; height:4px; background:var(--border); border-radius:2px; overflow:hidden;">
+          <div style="width:${c.value*10}%; height:100%; background:${c.value >= 8 ? 'var(--red)' : c.value >= 5 ? 'var(--gold)' : 'var(--green)'}; border-radius:2px;"></div>
+        </div>
+        <span style="font-size:12px; color:var(--gold); font-weight:600; min-width:20px;">${c.value}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function showCalibration() {
+  document.getElementById('calibrateResult').classList.add('show');
+}
+
+function applyCalibration() {
+  const suggestedVals = [6, 5.5, 7, 8, 4, 6];
+  currentChar.softConstraints.forEach((c, i) => {
+    c.value = Math.round(suggestedVals[i] || c.value);
+  });
+  document.getElementById('calibrateResult').classList.remove('show');
+  if (currentTab === 'soft') renderTab();
+  renderSnapshot();
+  updatePreview(currentChar.softConstraints[0].value);
+}
+
+// ── 初始化 ──
+renderCharList();
+renderMain();
+updatePreview(6);
+</script>
+</body>
+</html>

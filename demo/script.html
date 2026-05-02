@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>叙事引擎 · 作品导入</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+/* ── Step bar ── */
+.step-bar { display:flex; align-items:center; gap:0; padding:0 32px; height:52px; border-bottom:1px solid var(--border); background:var(--surface); }
+.step-item { display:flex; align-items:center; gap:10px; padding:0 20px 0 0; }
+.step-num { width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; flex-shrink:0; }
+.step-num.done { background:rgba(76,175,124,0.2); color:var(--green); border:1px solid rgba(76,175,124,0.4); }
+.step-num.active { background:rgba(201,168,76,0.2); color:var(--gold); border:1px solid var(--gold); }
+.step-num.idle { background:var(--surface2); color:var(--text-dim); border:1px solid var(--border); }
+.step-label { font-size:12px; font-weight:500; }
+.step-label.active { color:var(--gold); }
+.step-label.done { color:var(--green); }
+.step-label.idle { color:var(--text-dim); }
+.step-arrow { font-size:12px; color:var(--text-dim); padding:0 8px; }
+
+/* ── Upload step ── */
+.upload-zone { border:2px dashed var(--border); border-radius:16px; padding:48px 32px; text-align:center; cursor:pointer; transition:all 0.2s; background:var(--surface2); }
+.upload-zone:hover, .upload-zone.drag-over { border-color:rgba(201,168,76,0.4); background:rgba(201,168,76,0.04); }
+.upload-zone.loaded { border-color:rgba(76,175,124,0.4); background:rgba(76,175,124,0.04); border-style:solid; }
+.file-icon { width:48px; height:48px; margin:0 auto 16px; opacity:0.4; }
+.upload-btn-row { display:flex; gap:10px; justify-content:center; margin-top:20px; }
+
+/* ── Outline step ── */
+.chapter-row { display:flex; gap:12px; padding:14px; border-radius:10px; border:1px solid var(--border); background:var(--surface2); cursor:pointer; transition:all 0.15s; }
+.chapter-row:hover { border-color:rgba(201,168,76,0.3); }
+.chapter-row.selected { border-color:var(--gold); background:rgba(201,168,76,0.05); }
+.chapter-row.editing { border-color:var(--gold); background:rgba(201,168,76,0.04); cursor:default; }
+.chap-num { width:28px; height:28px; border-radius:8px; background:var(--surface); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:var(--text-muted); flex-shrink:0; margin-top:1px; }
+.chap-focus-toggle { display:flex; align-items:center; gap:5px; font-size:11px; color:var(--text-muted); cursor:pointer; padding:3px 8px; border-radius:6px; border:1px solid var(--border); background:var(--surface); transition:all 0.15s; user-select:none; }
+.chap-focus-toggle.on { color:var(--gold); border-color:rgba(201,168,76,0.4); background:rgba(201,168,76,0.07); }
+.tension-tag { display:inline-block; padding:2px 7px; border-radius:20px; font-size:10px; background:rgba(232,84,84,0.1); color:var(--red); border:1px solid rgba(232,84,84,0.2); margin-right:4px; }
+.tension-tag.choice { background:rgba(124,92,252,0.1); color:#a78bfa; border-color:rgba(124,92,252,0.2); }
+.tension-tag.rel { background:rgba(91,168,196,0.1); color:var(--blue); border-color:rgba(91,168,196,0.2); }
+
+/* ── Inline editing ── */
+.edit-input {
+  background: var(--surface);
+  border: 1px solid rgba(201,168,76,0.35);
+  border-radius: 6px;
+  padding: 5px 9px;
+  color: var(--text);
+  font-size: 12px;
+  width: 100%;
+  outline: none;
+  font-family: inherit;
+  box-sizing: border-box;
+  transition: border-color 0.15s;
+}
+.edit-input:focus { border-color: var(--gold); }
+.edit-textarea {
+  background: var(--surface);
+  border: 1px solid rgba(201,168,76,0.35);
+  border-radius: 6px;
+  padding: 7px 9px;
+  color: var(--text);
+  font-size: 11px;
+  width: 100%;
+  outline: none;
+  resize: vertical;
+  min-height: 56px;
+  font-family: inherit;
+  line-height: 1.6;
+  box-sizing: border-box;
+  transition: border-color 0.15s;
+}
+.edit-textarea:focus { border-color: var(--gold); }
+
+/* ── Loading dots ── */
+.ldot span { animation:ldAnim 1.2s infinite; display:inline-block; }
+.ldot span:nth-child(2) { animation-delay:0.2s; }
+.ldot span:nth-child(3) { animation-delay:0.4s; }
+@keyframes ldAnim { 0%,80%,100% { opacity:0.3; transform:scale(0.8); } 40% { opacity:1; transform:scale(1); } }
+
+/* ── Progress bar animation ── */
+.progress-bar-track { width:100%; height:3px; background:var(--border); border-radius:2px; overflow:hidden; }
+.progress-bar-fill { height:100%; background:var(--gold); border-radius:2px; transition:width 0.1s linear; }
+
+/* ── Confirm bar ── */
+.confirm-bar { position:sticky; bottom:0; background:rgba(11,10,18,0.92); backdrop-filter:blur(12px); border-top:1px solid var(--border); padding:14px 32px; display:flex; align-items:center; justify-content:space-between; }
+
+/* ── Add chapter btn ── */
+.add-chap-btn {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 10px;
+  border: 1.5px dashed var(--border);
+  border-radius: 10px;
+  color: var(--text-dim);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+  background: transparent;
+  width: 100%;
+}
+.add-chap-btn:hover { border-color: rgba(201,168,76,0.4); color: var(--gold); background: rgba(201,168,76,0.03); }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="index.html" class="nav-logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+    </svg>
+    叙事引擎
+  </a>
+  <div class="nav-divider"></div>
+  <div class="nav-breadcrumb">
+    <a href="overview.html">甄嬛传</a>
+    <span>›</span>
+    <span class="current">宫廷初局 · 作品导入</span>
+  </div>
+  <div class="nav-spacer"></div>
+  <a href="profile.html" class="nav-btn nav-btn-ghost">← 角色画像</a>
+</nav>
+
+<!-- Step progress bar -->
+<div class="step-bar" id="stepBar">
+  <div class="step-item">
+    <div class="step-num active" id="sn1">1</div>
+    <span class="step-label active" id="sl1">确认章节文本</span>
+  </div>
+  <span class="step-arrow">›</span>
+  <div class="step-item">
+    <div class="step-num idle" id="sn2">2</div>
+    <span class="step-label idle" id="sl2">确认大纲</span>
+  </div>
+  <span class="step-arrow">›</span>
+  <div class="step-item">
+    <div class="step-num idle" id="sn3">→</div>
+    <span class="step-label idle" id="sl3">节点分支设计</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ STEP 1 ═══════════════════════════════ -->
+<div id="step1" style="min-height:calc(100vh - 108px); display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding:32px 24px 80px;">
+  <div style="width:100%; max-width:720px;">
+
+    <!-- 标题区 -->
+    <div style="margin-bottom:20px;">
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
+        <h2 style="font-size:18px; font-weight:600;">本章节文本</h2>
+        <span class="badge badge-green">✓ 已从全文自动提取</span>
+        <span class="badge badge-amber" style="margin-left:auto;">宫廷初局 · CH 01</span>
+      </div>
+      <p style="font-size:12px; color:var(--text-muted); line-height:1.7;">
+        导入全文时 AI 已按章节划分提取本章内容，可直接确认或在此进行二次编辑。文本修改将影响后续的大纲提炼与分支设计结果。
+      </p>
+    </div>
+
+    <!-- 来源信息条 -->
+    <div style="display:flex; align-items:center; gap:10px; padding:10px 14px; background:rgba(76,175,124,0.06); border:1px solid rgba(76,175,124,0.2); border-radius:8px; margin-bottom:16px; font-size:12px;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <span style="color:var(--text-muted);">来源：</span>
+      <span style="color:var(--text);">甄嬛传_同人改编_完整版.txt</span>
+      <span style="color:var(--text-dim);">·</span>
+      <span style="color:var(--text-muted);">提取范围：第 1–2 卷 · 约 2.4 万字</span>
+      <button class="btn btn-ghost btn-xs" style="margin-left:auto;" onclick="alert('跳转至全文预览（演示功能）')">查看全文 ↗</button>
+    </div>
+
+    <!-- 可编辑文本区 -->
+    <div style="position:relative; margin-bottom:16px;">
+      <textarea id="chapterTextarea"
+        style="width:100%; min-height:360px; background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:20px; color:var(--text); font-size:12.5px; line-height:2; font-family:inherit; resize:vertical; outline:none; transition:border-color 0.15s; box-sizing:border-box;"
+        onfocus="this.style.borderColor='rgba(201,168,76,0.5)'"
+        onblur="this.style.borderColor='var(--border)'"
+        oninput="updateCharCount()"
+      ></textarea>
+      <div style="position:absolute; bottom:12px; right:14px; font-size:11px; color:var(--text-dim);" id="charCount"></div>
+    </div>
+
+    <!-- 操作行 -->
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:20px;">
+      <button class="btn btn-ghost btn-sm" onclick="resetToOriginal()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.96"/></svg>
+        恢复原始提取
+      </button>
+      <span style="font-size:11px; color:var(--text-dim);" id="editedBadge" style="display:none;"></span>
+      <div style="flex:1;"></div>
+      <span style="font-size:11px; color:var(--text-muted);">确认文本无误后继续</span>
+    </div>
+
+    <button class="btn btn-primary" onclick="startAnalysis()" style="width:100%; padding:13px; font-size:14px;">
+      开始提炼大纲 →
+    </button>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ STEP 2 ═══════════════════════════════ -->
+<div id="step2" style="display:none; min-height:calc(100vh - 108px); padding-bottom:72px;">
+  <div style="display:flex; height:100%;">
+
+    <!-- Left: chapter list -->
+    <div style="flex:1; padding:28px 24px 0; overflow-y:auto; max-width:620px;">
+      <div style="margin-bottom:16px;">
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
+          <h2 style="font-size:17px; font-weight:600;">AI 提炼大纲</h2>
+          <span class="badge badge-green">识别完成</span>
+        </div>
+        <p style="font-size:12px; color:var(--text-muted); line-height:1.7;">从章节文本中提炼出 <strong style="color:var(--text);" id="chapCount">5 个叙事节点</strong>。可直接编辑节点信息或新增节点；标记重点节点，其余将作为背景上下文保留。</p>
+      </div>
+      <div id="chapterList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+
+    <!-- Right: chapter detail -->
+    <div style="width:340px; min-width:340px; border-left:1px solid var(--border); padding:24px 20px; overflow-y:auto; background:var(--surface);">
+      <div id="chapDetail" style="color:var(--text-muted); font-size:13px; text-align:center; padding:40px 0; line-height:2;">
+        <div style="font-size:28px; opacity:0.3; margin-bottom:8px;">📑</div>
+        点击左侧节点<br>查看详情与编辑分支选项
+      </div>
+    </div>
+  </div>
+
+  <div class="confirm-bar">
+    <div style="font-size:13px; color:var(--text-muted);">已标注 <strong id="focusCount" style="color:var(--gold);">0</strong> 个重点节点</div>
+    <div style="display:flex; gap:10px;">
+      <button class="btn btn-ghost btn-sm" onclick="goStep(1)">← 重新上传</button>
+      <button class="btn btn-primary" onclick="window.location.href='branches.html'">确认大纲，开始分支设计 →</button>
+    </div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+
+// ── Mock text ─────────────────────────────────────────────────
+const SAMPLE_TEXT = `第一卷 · 初入碎玉轩
+
+紫禁深处，碎玉轩内。
+
+甄嬛初入宫廷，一切皆感陌生。这里没有父亲书房里的墨香，没有院中芍药的自在。流朱替她整理妆台，沉默着，知道此刻言语无益。
+
+甄嬛望着窗外灰墙，心中有一种说不清的预感——这个地方，会改变一切。
+
+第二卷 · 御花园风波
+
+春日午后，御花园内芍药盛开。
+
+甄嬛与流朱漫步花间，不期而遇华妃。
+
+"哟，这不是我们新晋的甄答应嘛。"华妃的目光从上至下扫过，嘴角浮出一丝不屑，"在这里独自赏花？倒是有几分闲情逸致。"
+
+甄嬛屈身行礼，心中已明白今日并非巧合。华妃续道，言辞间步步紧逼。安陵容恰从回廊经过，见到这一幕，步子微微顿住，神色复杂，始终未置一词。
+
+皇后在不远处廊下静观，手中茶盏轻轻转动，若有所思。`;
+
+// ── Chapter data ─────────────────────────────────────────────
+const CHAPTERS = [
+  {
+    id: 'c1', num: 1, title: '初入碎玉轩',
+    summary: '甄嬛初获皇恩，入住碎玉轩，宫中格局初显，各方势力尚未直接交锋。',
+    chars: ['甄嬛', '流朱'],
+    tensions: [{ label: '身份弱势', type: '' }],
+    detail: '甄嬛初入宫廷的心理状态奠定了后续所有选择的情感底色——从这一章开始，她的隐忍与智慧将在压力下逐步成形。叙事主要为铺垫性质，无直接冲突点，但通过甄嬛的内心独白建立起她对宫廷生存逻辑的初步认知。',
+    tensions_detail: '核心张力：外来者在封闭权力结构中的身份焦虑。此张力贯穿全作，为所有后续冲突提供情感前提。',
+    interactive: false,
+  },
+  {
+    id: 'c2', num: 2, title: '御花园风波',
+    summary: '华妃当众刁难甄嬛，皇后旁观，安陵容沉默。甄嬛面临首次公开的受辱处境。',
+    chars: ['甄嬛', '华妃', '安陵容', '皇后'],
+    tensions: [{ label: '受辱抉择', type: '' }, { label: '阵营观察', type: 'rel' }],
+    detail: '这是本作第一个真正的结构性冲突节点。甄嬛的反应方式（当场回击 / 忍辱退让 / 以退为进）将直接决定她与华妃的关系走向，同时被皇后与安陵容各自解读，影响双方对她的后续态度。',
+    tensions_detail: '冲突张力：受辱时的应对方式决定了主角在宫中的博弈起点——强硬代价高，示弱有风险，智慧应对需要足够隐忍度支撑。',
+    interactive: true,
+  },
+  {
+    id: 'c3', num: 3, title: '安陵容私访',
+    summary: '安陵容试探甄嬛意图，提出互为援手之议。结盟与否决定了两人关系的长期走向。',
+    chars: ['甄嬛', '安陵容'],
+    tensions: [{ label: '结盟抉择', type: 'choice' }, { label: '信任建立', type: 'rel' }],
+    detail: '安陵容的来访表面随意，实则目的明确。甄嬛如何回应将影响「对安陵容信任度」变量，并决定她在宫中是否拥有第一个真正意义上的盟友。这一章的互动质量直接关系到 Good End「同盟有成」的可达性。',
+    tensions_detail: '关系张力：结盟意味着承诺与暴露弱点，拒绝意味着孤立与自保。两种选择都有合理性，这正是分支设计的价值所在。',
+    interactive: true,
+  },
+  {
+    id: 'c4', num: 4, title: '皇后相召',
+    summary: '皇后在翊坤宫召见甄嬛，试探忠诚与立场。依附权力还是保持独立？',
+    chars: ['甄嬛', '皇后'],
+    tensions: [{ label: '权力依附', type: 'choice' }, { label: '政治博弈', type: '' }],
+    detail: '皇后的相召是对甄嬛政治判断力的第一次直接测试。甄嬛的反应方式影响「道德倾向」与「与皇后关系值」，并为 Bad End「皇后棋子」路线埋下伏笔。这也是最能体现主角性格核心的一章。',
+    tensions_detail: '价值张力：依附皇后可以换取短期保护，但会逐步蚕食主角独立意志——这是 Bad End「皇后棋子」的核心逻辑。',
+    interactive: true,
+  },
+  {
+    id: 'c5', num: 5, title: '宫闱暗流',
+    summary: '华妃宴席，各方角力在一次偶发事件中聚焦，甄嬛面临首个实质性政治表态节点。',
+    chars: ['甄嬛', '华妃', '皇后', '安陵容'],
+    tensions: [{ label: '阵营表态', type: 'choice' }, { label: '多方角力', type: 'rel' }],
+    detail: '这是本卷叙事高潮所在的节点，前几个节点积累的所有变量在此集中体现。宴席的互动结果将作为本卷结局的主要触发器，不同变量组合将导向不同的结局线，是预设结局触发条件最集中的节点。',
+    tensions_detail: '结构张力：前四个节点的所有选择在这里产生联合效应——变量的组合状态决定了这场宴席对甄嬛意味着转机还是危机。',
+    interactive: true,
+  },
+];
+
+// ── State ────────────────────────────────────────────────────
+let currentStep = 1;
+let selectedChapter = null;
+let editingChap = null;
+const focusChapters = new Set();
+
+// ── Step navigation ──────────────────────────────────────────
+function goStep(n) {
+  document.getElementById(`step${currentStep}`).style.display = 'none';
+  currentStep = n;
+  document.getElementById(`step${n}`).style.display = 'block';
+  updateStepBar();
+  if (n === 2) renderChapters();
+}
+
+function updateStepBar() {
+  for (let i = 1; i <= 3; i++) {
+    const numEl = document.getElementById(`sn${i}`);
+    const lblEl = document.getElementById(`sl${i}`);
+    if (i < currentStep) {
+      numEl.className = 'step-num done'; numEl.textContent = '✓';
+      lblEl.className = 'step-label done';
+    } else if (i === currentStep) {
+      numEl.className = 'step-num active';
+      numEl.textContent = i === 3 ? '→' : i;
+      lblEl.className = 'step-label active';
+    } else {
+      numEl.className = 'step-num idle';
+      numEl.textContent = i === 3 ? '→' : i;
+      lblEl.className = 'step-label idle';
+    }
+  }
+}
+
+// ── Step 1: Chapter text pre-fill ───────────────────────────
+const ORIGINAL_TEXT = SAMPLE_TEXT;
+
+function initChapterText() {
+  const ta = document.getElementById('chapterTextarea');
+  ta.value = ORIGINAL_TEXT;
+  updateCharCount();
+}
+
+function updateCharCount() {
+  const ta = document.getElementById('chapterTextarea');
+  const n = ta.value.length;
+  document.getElementById('charCount').textContent = n.toLocaleString() + ' 字';
+  const badge = document.getElementById('editedBadge');
+  if (ta.value !== ORIGINAL_TEXT) {
+    badge.textContent = '⚑ 已修改';
+    badge.style.color = 'var(--amber)';
+    badge.style.display = 'inline';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+function resetToOriginal() {
+  document.getElementById('chapterTextarea').value = ORIGINAL_TEXT;
+  updateCharCount();
+}
+
+function startAnalysis() {
+  goStep(2);
+}
+
+// ── Step 2: Chapter list ─────────────────────────────────────
+function renderChapters() {
+  const el = document.getElementById('chapterList');
+  const countEl = document.getElementById('chapCount');
+  if (countEl) countEl.textContent = `${CHAPTERS.length} 个叙事节点`;
+
+  el.innerHTML = CHAPTERS.map(c => {
+    if (editingChap === c.id) {
+      // ── Inline edit form ──
+      return `
+        <div class="chapter-row editing" onclick="">
+          <div class="chap-num" style="color:var(--gold); border-color:rgba(201,168,76,0.4);">${c.num}</div>
+          <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:8px;">
+            <div>
+              <div style="font-size:10px; color:var(--text-dim); margin-bottom:4px;">节点标题</div>
+              <input class="edit-input" id="ei_title_${c.id}" value="${escHtml(c.title)}" placeholder="节点标题"/>
+            </div>
+            <div>
+              <div style="font-size:10px; color:var(--text-dim); margin-bottom:4px;">节点摘要</div>
+              <textarea class="edit-textarea" id="ei_summary_${c.id}" placeholder="节点摘要">${escHtml(c.summary)}</textarea>
+            </div>
+            <div>
+              <div style="font-size:10px; color:var(--text-dim); margin-bottom:6px;">叙事张力标签</div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;" id="ei_tensions_${c.id}">
+                ${c.tensions.map((t, ti) => `
+                  <div style="display:flex; align-items:center; gap:3px;">
+                    <input class="edit-input" id="ei_t_${c.id}_${ti}" value="${escHtml(t.label)}"
+                      style="width:80px; padding:3px 7px; font-size:11px;"/>
+                    <button class="del-btn" style="width:18px;height:18px;font-size:13px;"
+                      onclick="removeTension('${c.id}', ${ti})">×</button>
+                  </div>`).join('')}
+                <button class="btn btn-ghost btn-xs" onclick="addTension('${c.id}')">+ 标签</button>
+              </div>
+            </div>
+            <div>
+              <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-size:11px; color:var(--text-muted);">
+                <input type="checkbox" ${c.interactive ? 'checked' : ''} id="ei_inter_${c.id}"
+                  style="accent-color:var(--gold);"/>
+                此节点包含互动分支节点
+              </label>
+            </div>
+            <div style="display:flex; gap:7px; padding-top:4px; border-top:1px solid var(--border); align-items:center;">
+              <button class="btn btn-secondary btn-xs" onclick="saveChapEdit('${c.id}')">保存修改</button>
+              <button class="btn btn-ghost btn-xs" onclick="cancelChapEdit()">取消</button>
+              <div style="flex:1;"></div>
+              <button class="btn btn-ghost btn-xs" style="color:var(--red);" onclick="deleteChapter('${c.id}')">删除此节点</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // ── Normal display row ──
+    return `
+      <div class="chapter-row ${selectedChapter === c.id ? 'selected' : ''}" onclick="selectChapter('${c.id}')">
+        <div class="chap-num">${c.num}</div>
+        <div style="flex:1; min-width:0;">
+          <div style="display:flex; align-items:center; gap:8px; justify-content:space-between; flex-wrap:wrap;">
+            <span style="font-size:13px; font-weight:500;">${escHtml(c.title)}</span>
+            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+              ${c.interactive ? '<span class="badge badge-gold" style="font-size:10px;">可分支</span>' : ''}
+              <button class="btn btn-ghost btn-xs" onclick="event.stopPropagation(); startEditChap('${c.id}')">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:3px;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>编辑
+              </button>
+              <div class="chap-focus-toggle ${focusChapters.has(c.id) ? 'on' : ''}"
+                onclick="event.stopPropagation(); toggleFocus('${c.id}')">
+                ${focusChapters.has(c.id) ? '★ 重点' : '☆ 重点'}
+              </div>
+            </div>
+          </div>
+          <div style="font-size:11px; color:var(--text-muted); margin-top:4px; line-height:1.6;">${escHtml(c.summary)}</div>
+          <div style="margin-top:7px;">
+            ${c.tensions.map(t => `<span class="tension-tag ${t.type}">${escHtml(t.label)}</span>`).join('')}
+            <span style="font-size:10px; color:var(--text-dim);">· ${c.chars.join(' ')} 出场</span>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  // Add chapter button
+  el.innerHTML += `
+    <button class="add-chap-btn" onclick="addNewChapter()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      新增节点
+    </button>`;
+
+  document.getElementById('focusCount').textContent = focusChapters.size;
+}
+
+// ── Chapter editing ──────────────────────────────────────────
+function startEditChap(id) {
+  editingChap = id;
+  renderChapters();
+}
+
+function cancelChapEdit() {
+  editingChap = null;
+  renderChapters();
+}
+
+function saveChapEdit(id) {
+  const c = CHAPTERS.find(x => x.id === id);
+  const titleEl = document.getElementById(`ei_title_${id}`);
+  const summaryEl = document.getElementById(`ei_summary_${id}`);
+  const interEl = document.getElementById(`ei_inter_${id}`);
+  if (titleEl) c.title = titleEl.value.trim() || c.title;
+  if (summaryEl) c.summary = summaryEl.value.trim() || c.summary;
+  if (interEl) c.interactive = interEl.checked;
+  c.tensions.forEach((t, ti) => {
+    const el = document.getElementById(`ei_t_${id}_${ti}`);
+    if (el) t.label = el.value.trim() || t.label;
+  });
+  editingChap = null;
+  renderChapters();
+  if (selectedChapter === id) renderChapDetail(id);
+}
+
+function addTension(chapId) {
+  const c = CHAPTERS.find(x => x.id === chapId);
+  c.tensions.push({ label: '新标签', type: '' });
+  // Re-render just the tensions area without full re-render
+  renderChapters();
+}
+
+function removeTension(chapId, idx) {
+  const c = CHAPTERS.find(x => x.id === chapId);
+  // Save current tension values first
+  c.tensions.forEach((t, ti) => {
+    const el = document.getElementById(`ei_t_${chapId}_${ti}`);
+    if (el) t.label = el.value;
+  });
+  c.tensions.splice(idx, 1);
+  renderChapters();
+}
+
+function deleteChapter(id) {
+  const idx = CHAPTERS.findIndex(x => x.id === id);
+  if (idx > -1) CHAPTERS.splice(idx, 1);
+  CHAPTERS.forEach((c, i) => c.num = i + 1);
+  editingChap = null;
+  if (selectedChapter === id) {
+    selectedChapter = null;
+    document.getElementById('chapDetail').innerHTML = `
+      <div style="color:var(--text-muted); font-size:13px; text-align:center; padding:40px 0; line-height:2;">
+        <div style="font-size:28px; opacity:0.3; margin-bottom:8px;">📑</div>
+        点击左侧节点<br>查看详情与编辑分支选项
+      </div>`;
+  }
+  renderChapters();
+}
+
+function addNewChapter() {
+  const newId = 'c_new_' + Date.now();
+  CHAPTERS.push({
+    id: newId,
+    num: CHAPTERS.length + 1,
+    title: '新节点',
+    summary: '（请填写节点摘要）',
+    chars: [],
+    tensions: [{ label: '待填写', type: '' }],
+    detail: '',
+    tensions_detail: '',
+    interactive: false,
+  });
+  editingChap = newId;
+  renderChapters();
+  setTimeout(() => {
+    const el = document.getElementById(`ei_title_${newId}`);
+    if (el) { el.focus(); el.select(); }
+  }, 50);
+}
+
+function toggleFocus(id) {
+  if (focusChapters.has(id)) focusChapters.delete(id);
+  else focusChapters.add(id);
+  renderChapters();
+  if (selectedChapter === id) renderChapDetail(id);
+}
+
+function selectChapter(id) {
+  if (editingChap) return; // block selection during editing
+  selectedChapter = selectedChapter === id ? null : id;
+  renderChapters();
+  if (selectedChapter) renderChapDetail(selectedChapter);
+  else document.getElementById('chapDetail').innerHTML = `
+    <div style="color:var(--text-muted); font-size:13px; text-align:center; padding:40px 0; line-height:2;">
+      <div style="font-size:28px; opacity:0.3; margin-bottom:8px;">📑</div>
+      点击左侧节点<br>查看详情与编辑分支选项
+    </div>`;
+}
+
+// ── Chapter detail panel ─────────────────────────────────────
+function renderChapDetail(id) {
+  const c = CHAPTERS.find(x => x.id === id);
+  if (!c) return;
+
+  let html = `
+    <div style="margin-bottom:4px; font-size:11px; color:var(--text-dim);">节点 ${c.num}</div>
+    <div style="font-size:15px; font-weight:600; margin-bottom:12px;">${escHtml(c.title)}</div>
+    <div style="font-size:12px; line-height:1.8; color:var(--text); margin-bottom:14px;">${escHtml(c.detail) || '<span style="color:var(--text-dim);">（暂无详细分析）</span>'}</div>`;
+
+  if (c.tensions_detail) {
+    html += `
+    <div style="padding:10px 12px; background:rgba(232,84,84,0.06); border:1px solid rgba(232,84,84,0.18); border-radius:8px; font-size:11px; color:var(--text-muted); line-height:1.7; margin-bottom:14px;">
+      <div style="font-size:10px; color:var(--red); font-weight:600; margin-bottom:4px;">叙事张力分析</div>
+      ${escHtml(c.tensions_detail)}
+    </div>`;
+  }
+
+  if (c.chars.length > 0) {
+    html += `
+    <div style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">参与角色</div>
+    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px;">
+      ${c.chars.map(ch => `<span style="padding:3px 9px; border-radius:6px; font-size:11px; background:var(--surface2); border:1px solid var(--border);">${escHtml(ch)}</span>`).join('')}
+    </div>`;
+  }
+
+  html += `
+    <div style="padding:10px 12px; background:${c.interactive ? 'rgba(201,168,76,0.06)' : 'var(--surface2)'}; border:1px solid ${c.interactive ? 'rgba(201,168,76,0.2)' : 'var(--border)'}; border-radius:8px; font-size:11px; color:${c.interactive ? 'var(--gold)' : 'var(--text-dim)'}; line-height:1.6; margin-bottom:14px;">
+      ${c.interactive ? '✦ 此节点包含互动分支，将在分支设计阶段展开探索' : '此节点为铺垫性叙事，无分支节点，将作为背景上下文保留'}
+    </div>
+    <div style="margin-bottom:16px;">
+      <div class="chap-focus-toggle ${focusChapters.has(c.id) ? 'on' : ''}" onclick="toggleFocus('${c.id}')" style="display:inline-flex;">
+        ${focusChapters.has(c.id) ? '★ 已标为重点节点' : '☆ 标为本次创作重点'}
+      </div>
+    </div>`;
+
+  html += `
+    <div style="padding-top:16px; border-top:1px solid var(--border); font-size:11px; color:var(--text-dim); line-height:1.7; padding:12px; background:rgba(124,92,252,0.04); border-radius:8px; border:1px solid rgba(124,92,252,0.15); margin-top:4px;">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" style="margin-right:5px; vertical-align:middle;"><path d="M9 18l6-6-6-6"/></svg>
+      分支选项设计在「<strong style="color:#a78bfa;">分支设计</strong>」阶段进行，可在叙事结构图中直观编辑所有分支。
+    </div>`;
+
+  document.getElementById('chapDetail').innerHTML = html;
+}
+
+// ── Utils ────────────────────────────────────────────────────
+function escHtml(str) {
+  if (!str) return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Init ─────────────────────────────────────────────────────
+updateStepBar();
+initChapterText();
+</script>
+</body>
+</html>

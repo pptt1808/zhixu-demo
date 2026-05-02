@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>叙事引擎 · 项目总览</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+body { overflow-y: auto; height: auto; }
+.hero { padding: 40px 0 32px; }
+.hero-title { font-size: 24px; font-weight: 600; }
+.hero-sub { font-size: 14px; color: var(--text-muted); margin-top: 4px; }
+.stats-row { display: flex; gap: 16px; margin: 32px 0; }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; min-width: 140px; }
+.stat-num { font-size: 28px; font-weight: 600; color: var(--gold); }
+.stat-label { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.project-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; cursor: pointer; transition: all 0.2s; }
+.project-card:hover { border-color: rgba(201,168,76,0.4); transform: translateY(-2px); box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
+.project-banner { height: 96px; display: flex; align-items: center; justify-content: center; font-size: 32px; position: relative; overflow: hidden; }
+.project-banner::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(11,10,18,0.8) 100%); }
+.project-body { padding: 16px; }
+.project-name { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.project-meta { font-size: 12px; color: var(--text-muted); }
+.project-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.progress-bar { height: 4px; background: var(--surface2); border-radius: 2px; overflow: hidden; flex: 1; margin: 0 12px; }
+.progress-fill { height: 100%; background: var(--gold); border-radius: 2px; transition: width 0.5s ease; }
+.new-btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 96px; border: 2px dashed var(--border); border-radius: 16px; color: var(--text-muted); font-size: 14px; cursor: pointer; transition: all 0.2s; background: transparent; }
+.new-btn:hover { border-color: var(--gold); color: var(--gold); background: rgba(201,168,76,0.03); }
+.flow-diagram { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin-top: 32px; }
+.flow-steps { display: flex; align-items: center; gap: 0; }
+.flow-step { flex: 1; text-align: center; padding: 16px 12px; border-radius: 10px; transition: background 0.15s; }
+.flow-step:hover { background: var(--surface2); }
+.flow-step-icon { font-size: 24px; margin-bottom: 6px; }
+.flow-step-name { font-size: 13px; font-weight: 500; }
+.flow-step-desc { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.flow-arrow { color: var(--text-dim); font-size: 18px; flex-shrink: 0; }
+.page-content { max-width: 960px; margin: 0 auto; padding: 0 32px 64px; }
+</style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav class="nav">
+  <a href="index.html" class="nav-logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+    </svg>
+    叙事引擎
+  </a>
+  <div class="nav-divider"></div>
+  <div class="nav-breadcrumb">
+    <span class="current">我的项目</span>
+  </div>
+  <div class="nav-spacer"></div>
+  <a href="preview.html" class="nav-btn nav-btn-ghost">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="3"/><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
+    </svg>
+    预览观众端
+  </a>
+</nav>
+
+<div class="page-content">
+  <div class="hero">
+    <div style="display:flex; align-items:center; gap:12px; margin-bottom:16px;">
+      <span style="font-size:12px; color:var(--text-muted);">腾讯视频 互动叙事创作平台</span>
+      <span class="badge badge-green">● 已接入运行环境</span>
+    </div>
+    <h1 class="hero-title">我的创作项目</h1>
+    <p class="hero-sub">基于影视 IP 设计可分支、可审查、可运行的互动叙事内容</p>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-num">1</div>
+      <div class="stat-label">进行中项目</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">12</div>
+      <div class="stat-label">叙事节点</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">8</div>
+      <div class="stat-label">已设计分支</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" style="color:var(--red)">4</div>
+      <div class="stat-label">待处理风险</div>
+    </div>
+  </div>
+
+  <!-- 系统流程说明 -->
+  <div class="flow-diagram">
+    <div class="section-title" style="margin-bottom:20px;">系统工作流程</div>
+    <div class="flow-steps">
+      <div class="flow-step" onclick="window.location.href='profile.html'">
+        <div class="flow-step-icon">🎭</div>
+        <div class="flow-step-name">角色画像</div>
+        <div class="flow-step-desc">设定约束边界</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step" onclick="window.location.href='script.html'">
+        <div class="flow-step-icon">📜</div>
+        <div class="flow-step-name">作品导入</div>
+        <div class="flow-step-desc">大纲·结局框架</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step" onclick="window.location.href='branches.html'">
+        <div class="flow-step-icon">🗺️</div>
+        <div class="flow-step-name">分支设计</div>
+        <div class="flow-step-desc">探索+收束</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step" onclick="window.location.href='review.html'">
+        <div class="flow-step-icon">🔍</div>
+        <div class="flow-step-name">演绎风险自查</div>
+        <div class="flow-step-desc">前置暴露风险</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step" onclick="window.location.href='package.html'">
+        <div class="flow-step-icon">📦</div>
+        <div class="flow-step-name">配置包输出</div>
+        <div class="flow-step-desc">注入运行环境</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step" onclick="window.location.href='preview.html'">
+        <div class="flow-step-icon">🎬</div>
+        <div class="flow-step-name">观众体验</div>
+        <div class="flow-step-desc">动态互动叙事</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Projects -->
+  <div style="display:flex; justify-content:space-between; align-items:center; margin: 32px 0 16px;">
+    <h2 style="font-size:16px; font-weight:600;">我的项目</h2>
+    <button class="btn btn-primary btn-sm" onclick="window.location.href='upload.html'">+ 新建项目</button>
+  </div>
+
+  <div class="project-grid">
+    <!-- 主要项目卡片 -->
+    <div class="project-card" onclick="window.location.href='overview.html'">
+      <div class="project-banner" style="background: linear-gradient(135deg, #1a0f0a 0%, #2d1810 50%, #1a0e1e 100%);">
+        <span style="position:relative;z-index:1;font-size:28px;">👑</span>
+        <div style="position:absolute;bottom:8px;left:16px;z-index:1;">
+          <span class="badge badge-amber">创作中</span>
+        </div>
+      </div>
+      <div class="project-body">
+        <div class="project-name">甄嬛传</div>
+        <div class="project-meta">互动章节 · 宫廷初局 · 御花园风波</div>
+        <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+          <span class="badge badge-gray">7 个角色</span>
+          <span class="badge badge-gray">12 节点</span>
+          <span class="badge badge-gray">8 分支</span>
+          <span class="badge badge-red">4 风险待查</span>
+        </div>
+        <div class="project-footer">
+          <span style="font-size:11px; color:var(--text-muted);">上次编辑 2026-04-25</span>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width:65%"></div>
+          </div>
+          <span style="font-size:11px; color:var(--text-muted);">65%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 示例：已上线项目 -->
+    <div class="project-card" onclick="alert('该项目已上线，跳转至运行监控...')">
+      <div class="project-banner" style="background: linear-gradient(135deg, #0a1a12 0%, #0d2018 50%, #0a151e 100%);">
+        <span style="position:relative;z-index:1;font-size:28px;">🏮</span>
+        <div style="position:absolute;bottom:8px;left:16px;z-index:1;">
+          <span class="badge badge-green">● 已上线</span>
+        </div>
+      </div>
+      <div class="project-body">
+        <div class="project-name">知否知否应是绿肥红瘦</div>
+        <div class="project-meta">互动章节 · 明兰初嫁 · 齐国公府风波</div>
+        <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+          <span class="badge badge-gray">5 个角色</span>
+          <span class="badge badge-gray">9 节点</span>
+          <span class="badge badge-green">已上线 3 天</span>
+        </div>
+        <div class="project-footer">
+          <span style="font-size:11px; color:var(--text-muted);">上线 2026-04-22</span>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width:100%; background:var(--green)"></div>
+          </div>
+          <span style="font-size:11px; color:var(--green)">100%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 新建按钮 -->
+    <button class="new-btn" onclick="alert('新建项目功能演示中')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      新建互动叙事项目
+    </button>
+  </div>
+</div>
+
+</body>
+</html>

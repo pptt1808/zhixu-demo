@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>叙事引擎 · 导入作品</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+.upload-layout { display: grid; grid-template-columns: 1fr 420px; height: calc(100vh - 56px); }
+
+/* 左侧：原稿预览 */
+.manuscript-panel { border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+.ms-header { padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; flex-shrink: 0; background: var(--surface); }
+.ms-filename { font-size: 13px; font-weight: 600; }
+.ms-meta { font-size: 11px; color: var(--text-muted); }
+.ms-body { flex: 1; overflow-y: auto; padding: 28px 32px; }
+.ms-chapter { margin-bottom: 28px; }
+.ms-chapter-heading { font-size: 14px; font-weight: 700; color: var(--gold); margin-bottom: 10px; padding: 6px 12px; background: rgba(201,168,76,0.06); border-left: 2px solid var(--gold); border-radius: 0 6px 6px 0; display: flex; align-items: center; gap: 8px; }
+.ms-chapter-heading.detected { background: rgba(201,168,76,0.12); border-left-color: var(--gold-light); }
+.ms-chapter-heading .detect-badge { font-size: 10px; background: rgba(76,175,124,0.15); color: var(--green); padding: 1px 6px; border-radius: 10px; opacity: 0; transition: opacity 0.4s; }
+.ms-chapter-heading .detect-badge.show { opacity: 1; }
+.ms-text { font-size: 12.5px; line-height: 2.1; color: var(--text-muted); }
+.ms-ellipsis { color: var(--text-dim); font-size: 12px; margin-top: 6px; padding-left: 4px; }
+
+/* 右侧：分析面板 */
+.analysis-panel { display: flex; flex-direction: column; overflow-y: auto; background: var(--surface); }
+.analysis-header { padding: 20px 24px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.analysis-body { flex: 1; padding: 20px 24px; overflow-y: auto; }
+
+.file-info-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 20px; display: flex; gap: 14px; align-items: center; }
+.file-icon-wrap { width: 40px; height: 40px; background: rgba(201,168,76,0.1); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+.file-stats { display: flex; gap: 12px; margin-top: 12px; }
+.file-stat { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; text-align: center; }
+.file-stat-num { font-size: 18px; font-weight: 700; color: var(--gold); }
+.file-stat-label { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+
+.analyze-btn { width: 100%; padding: 13px; border-radius: 10px; background: var(--gold); color: #0b0a12; border: none; font-size: 14px; font-weight: 700; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 20px; }
+.analyze-btn:hover { background: var(--gold-light); }
+.analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* 分析步骤 */
+.step-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px; }
+.step-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; font-size: 12px; transition: all 0.35s; }
+.step-icon { font-size: 14px; width: 20px; text-align: center; flex-shrink: 0; }
+.step-label { flex: 1; }
+.step-result { font-size: 11px; font-weight: 600; opacity: 0; transition: opacity 0.3s; }
+.step-item.idle { background: rgba(255,255,255,0.02); color: var(--text-dim); }
+.step-item.running { background: rgba(201,168,76,0.07); color: var(--gold); border: 1px solid rgba(201,168,76,0.2); }
+.step-item.running .step-result { opacity: 1; color: var(--gold); }
+.step-item.done { background: rgba(76,175,124,0.07); color: var(--text-muted); border: 1px solid rgba(76,175,124,0.15); }
+.step-item.done .step-result { opacity: 1; color: var(--green); }
+
+/* 结果区 */
+.results-area { display: none; }
+.results-area.visible { display: block; animation: fadeIn 0.4s ease; }
+
+.chapter-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chapter-chip { display: flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; background: var(--surface2); border: 1px solid var(--border); color: var(--text-muted); opacity: 0; transition: opacity 0.3s; }
+.chapter-chip.show { opacity: 1; }
+.chapter-chip-num { font-size: 10px; color: var(--text-dim); }
+
+.char-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.char-chip { padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+
+.confirm-btn { width: 100%; padding: 13px; border-radius: 10px; background: linear-gradient(135deg, #c9a84c, #e8c96a); color: #0b0a12; border: none; font-size: 14px; font-weight: 700; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; }
+.confirm-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(201,168,76,0.3); }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="index.html" class="nav-logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+    </svg>
+    叙事引擎
+  </a>
+  <div class="nav-divider"></div>
+  <div class="nav-breadcrumb">
+    <a href="index.html">我的项目</a>
+    <span>›</span>
+    <span class="current">新建项目 · 导入作品文本</span>
+  </div>
+  <div class="nav-spacer"></div>
+  <a href="index.html" class="nav-btn nav-btn-ghost">取消</a>
+</nav>
+
+<div class="upload-layout">
+
+  <!-- 左侧：原稿预览 -->
+  <div class="manuscript-panel">
+    <div class="ms-header">
+      <div style="font-size:20px;">📄</div>
+      <div>
+        <div class="ms-filename">甄嬛传_同人改编_完整版.txt</div>
+        <div class="ms-meta">已选择文件 · 系统正在加载内容预览</div>
+      </div>
+      <div style="margin-left:auto;">
+        <span class="badge badge-gold">248,763 字</span>
+      </div>
+    </div>
+    <div class="ms-body">
+
+      <div class="ms-chapter">
+        <div class="ms-chapter-heading" id="h1">
+          第一章 · 宫廷初局
+          <span class="detect-badge" id="b1">✓ 已识别</span>
+        </div>
+        <div class="ms-text">雍正三年仲春，甄家三小姐嬛儿随父入宫参加三年一度的选秀。彼时她尚不知，这道朱红宫墙之内，将是她此生最漫长的战场。
+
+御花园的桃花开得正好，她抬眸望向那片绯色，只觉美则美矣，却莫名地生出一丝寒意。身旁的流朱轻声道："小姐，该走了。"</div>
+        <div class="ms-ellipsis">…… （共约 2.4 万字）</div>
+      </div>
+
+      <div class="ms-chapter">
+        <div class="ms-chapter-heading" id="h2">
+          第二章 · 华妃之争
+          <span class="detect-badge" id="b2">✓ 已识别</span>
+        </div>
+        <div class="ms-text">入宫半月，甄嬛已深感宫廷险恶。华妃年世兰，以年家军功之势在后宫横行，连皇后亦要让她三分。
+
+偏生她最见不得甄嬛。那日在御花园，年世兰当众讽刺甄嬛出身汉臣，言语尖刻。众嫔妃噤若寒蝉，无一人敢出声。</div>
+        <div class="ms-ellipsis">…… （共约 2.7 万字）</div>
+      </div>
+
+      <div class="ms-chapter">
+        <div class="ms-chapter-heading" id="h3">
+          第三章 · 温情暗涌
+          <span class="detect-badge" id="b3">✓ 已识别</span>
+        </div>
+        <div class="ms-text">温实初第一次为甄嬛诊脉，是在她入宫后第三个月。那时她偶感风寒，皇上遣了御医前来。
+
+他的指尖在她腕上停留片刻，神情平静如昔，只淡淡道："娘娘无碍，静养几日便好。"甄嬛从他眼底一闪而过的情绪里，读出了他不曾出口的言语。</div>
+        <div class="ms-ellipsis">…… （共约 1.9 万字）</div>
+      </div>
+
+      <div class="ms-chapter">
+        <div class="ms-chapter-heading" id="h4">
+          第四章 · 宠妃之路
+          <span class="detect-badge" id="b4">✓ 已识别</span>
+        </div>
+        <div class="ms-text">皇上对甄嬛的青眼，来得悄无声息，却令整个后宫噤若寒蝉。她由答应升贵人，再至嫔位，每一步都走得比旁人快了三分。
+
+华妃的眼神愈发阴冷，皇后的笑容愈发深不可测。甄嬛知道，她已经走到了漩涡的中心。</div>
+        <div class="ms-ellipsis">…… （共约 2.2 万字）</div>
+      </div>
+
+      <div class="ms-chapter">
+        <div class="ms-chapter-heading" id="h5">
+          第五章 · 安陵容变局
+          <span class="detect-badge" id="b5">✓ 已识别</span>
+        </div>
+        <div class="ms-text">她与安陵容的裂隙，是从那一晚开始的。彼时甄嬛并不知晓，只是隐约察觉昔日闺蜜的目光里，多了一层她读不透的东西。
+
+皇后的影子，总在安陵容背后若隐若现。</div>
+        <div class="ms-ellipsis">…… （共约 2.5 万字）</div>
+      </div>
+
+      <div class="ms-chapter" style="opacity:0.4;">
+        <div class="ms-chapter-heading">第六章 · 滴血认亲 &nbsp;&nbsp; 第七章 · 出宫离散 &nbsp;&nbsp; 第八章 · 甘露寺岁月 &nbsp;&nbsp; 第九章 · 归宫布局 &nbsp;&nbsp; 第十章 · 终局</div>
+        <div class="ms-text" style="font-size:12px; color:var(--text-dim);">…… 后续五章内容加载中 ……</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 右侧：分析面板 -->
+  <div class="analysis-panel">
+    <div class="analysis-header">
+      <h2 style="font-size:15px; font-weight:600; margin-bottom:4px;">AI 文本分析</h2>
+      <p style="font-size:12px; color:var(--text-muted);">系统将自动识别章节结构、角色关系与结局空间，作为后续互动化设计的基础</p>
+    </div>
+    <div class="analysis-body">
+
+      <!-- 文件信息 -->
+      <div class="file-info-box">
+        <div class="file-icon-wrap">📄</div>
+        <div style="flex:1; min-width:0;">
+          <div style="font-size:13px; font-weight:600; margin-bottom:2px;">甄嬛传_同人改编_完整版.txt</div>
+          <div style="font-size:11px; color:var(--text-muted);">UTF-8 · 纯文本 · 248,763 字</div>
+        </div>
+        <span class="badge badge-green">✓ 已加载</span>
+      </div>
+
+      <div class="file-stats">
+        <div class="file-stat">
+          <div class="file-stat-num">10</div>
+          <div class="file-stat-label">预估章节</div>
+        </div>
+        <div class="file-stat">
+          <div class="file-stat-num">~11</div>
+          <div class="file-stat-label">主要角色</div>
+        </div>
+        <div class="file-stat">
+          <div class="file-stat-num">~80</div>
+          <div class="file-stat-label">预估节点</div>
+        </div>
+      </div>
+
+      <hr>
+
+      <!-- 分析步骤 -->
+      <div class="section-title" style="margin-bottom:10px;">分析进度</div>
+      <div class="step-list" id="stepList">
+        <div class="step-item idle" id="step1">
+          <span class="step-icon">📖</span>
+          <span class="step-label">解析文本结构与段落边界</span>
+          <span class="step-result" id="r1"></span>
+        </div>
+        <div class="step-item idle" id="step2">
+          <span class="step-icon">📑</span>
+          <span class="step-label">识别章节标题与单元划分</span>
+          <span class="step-result" id="r2"></span>
+        </div>
+        <div class="step-item idle" id="step3">
+          <span class="step-icon">🎭</span>
+          <span class="step-label">提取人物关系与角色图谱</span>
+          <span class="step-result" id="r3"></span>
+        </div>
+        <div class="step-item idle" id="step4">
+          <span class="step-icon">⚡</span>
+          <span class="step-label">标注叙事冲突与关键节点</span>
+          <span class="step-result" id="r4"></span>
+        </div>
+        <div class="step-item idle" id="step5">
+          <span class="step-icon">🔀</span>
+          <span class="step-label">推断叙事弧线与分支潜力</span>
+          <span class="step-result" id="r5"></span>
+        </div>
+        <div class="step-item idle" id="step6">
+          <span class="step-icon">🎯</span>
+          <span class="step-label">生成结局方向建议</span>
+          <span class="step-result" id="r6"></span>
+        </div>
+      </div>
+
+      <button class="analyze-btn" id="analyzeBtn" onclick="startAnalysis()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polygon points="5 3 19 12 5 21 5 3"/>
+        </svg>
+        开始 AI 分析
+      </button>
+
+      <!-- 结果区（隐藏，分析完成后显示） -->
+      <div class="results-area" id="resultsArea">
+
+        <div class="section-title" style="margin-bottom:10px;">识别章节 <span style="color:var(--gold);font-weight:700;">10</span> 个</div>
+        <div class="chapter-chips" id="chapterChips">
+          <div class="chapter-chip" id="cc1"><span class="chapter-chip-num">01</span> 宫廷初局</div>
+          <div class="chapter-chip" id="cc2"><span class="chapter-chip-num">02</span> 华妃之争</div>
+          <div class="chapter-chip" id="cc3"><span class="chapter-chip-num">03</span> 温情暗涌</div>
+          <div class="chapter-chip" id="cc4"><span class="chapter-chip-num">04</span> 宠妃之路</div>
+          <div class="chapter-chip" id="cc5"><span class="chapter-chip-num">05</span> 安陵容变局</div>
+          <div class="chapter-chip" id="cc6"><span class="chapter-chip-num">06</span> 滴血认亲</div>
+          <div class="chapter-chip" id="cc7"><span class="chapter-chip-num">07</span> 出宫离散</div>
+          <div class="chapter-chip" id="cc8"><span class="chapter-chip-num">08</span> 甘露寺岁月</div>
+          <div class="chapter-chip" id="cc9"><span class="chapter-chip-num">09</span> 归宫布局</div>
+          <div class="chapter-chip" id="cc10"><span class="chapter-chip-num">10</span> 终局</div>
+        </div>
+
+        <hr>
+
+        <div class="section-title" style="margin-bottom:8px;">识别主要角色 <span style="color:var(--gold);font-weight:700;">11</span> 个</div>
+        <div class="char-chips">
+          <span class="char-chip" style="background:rgba(201,168,76,0.15);color:#c9a84c;">甄嬛</span>
+          <span class="char-chip" style="background:rgba(232,84,84,0.12);color:#e85454;">华妃</span>
+          <span class="char-chip" style="background:rgba(159,126,203,0.12);color:#9f7ecb;">皇后</span>
+          <span class="char-chip" style="background:rgba(232,160,69,0.12);color:#e8a045;">皇上</span>
+          <span class="char-chip" style="background:rgba(124,159,212,0.15);color:#7c9fd4;">安陵容</span>
+          <span class="char-chip" style="background:rgba(91,168,196,0.12);color:#7ec8de;">果郡王</span>
+          <span class="char-chip" style="background:rgba(76,175,124,0.12);color:#4caf7c;">温太医</span>
+          <span class="char-chip" style="background:rgba(122,120,144,0.12);color:var(--text-muted);">沈眉庄</span>
+          <span class="char-chip" style="background:rgba(122,120,144,0.12);color:var(--text-muted);">流朱</span>
+          <span class="char-chip" style="background:rgba(122,120,144,0.12);color:var(--text-muted);">槿汐</span>
+          <span class="char-chip" style="background:rgba(122,120,144,0.12);color:var(--text-muted);">敬妃</span>
+        </div>
+
+        <hr>
+
+        <button class="confirm-btn" id="confirmBtn" onclick="window.location.href='endings.html'">
+          下一步：选择结局走向
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+const steps = [
+  { id:'step1', rid:'r1', ms: 400,  label:'完成', result:'248,763 字 / 已分段' },
+  { id:'step2', rid:'r2', ms: 900,  label:'完成', result:'10 个章节单元' },
+  { id:'step3', rid:'r3', ms: 1600, label:'完成', result:'11 个主要角色' },
+  { id:'step4', rid:'r4', ms: 2400, label:'完成', result:'6 处关键冲突' },
+  { id:'step5', rid:'r5', ms: 3100, label:'完成', result:'3 条叙事弧线' },
+  { id:'step6', rid:'r6', ms: 3800, label:'完成', result:'3 个结局方向' },
+];
+
+const chapterBadgeMs = [1050, 1150, 1250, 1350, 1450, 1600, 1700, 1800, 1900, 2000];
+const chapterHighlightMs = [1000, 1100, 1200, 1300, 1400];
+
+function startAnalysis() {
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg> 分析中…`;
+
+  steps.forEach((s, i) => {
+    setTimeout(() => {
+      if (i > 0) {
+        const prev = steps[i-1];
+        document.getElementById(prev.id).className = 'step-item done';
+        document.getElementById(prev.rid).textContent = '✓ ' + prev.result;
+      }
+      document.getElementById(s.id).className = 'step-item running';
+      document.getElementById(s.rid).textContent = '…';
+    }, s.ms);
+  });
+
+  // 识别章节标题高亮（左侧原稿）
+  chapterHighlightMs.forEach((ms, i) => {
+    setTimeout(() => {
+      document.getElementById('h'+(i+1)).classList.add('detected');
+      document.getElementById('b'+(i+1)).classList.add('show');
+    }, ms);
+  });
+
+  // 最后一步完成
+  setTimeout(() => {
+    const last = steps[steps.length - 1];
+    document.getElementById(last.id).className = 'step-item done';
+    document.getElementById(last.rid).textContent = '✓ ' + last.result;
+    btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> 分析完成`;
+    btn.style.background = 'var(--green)';
+
+    // 显示结果区
+    const results = document.getElementById('resultsArea');
+    results.classList.add('visible');
+
+    // 章节 chips 逐个出现
+    for (let i = 1; i <= 10; i++) {
+      setTimeout(() => {
+        document.getElementById('cc' + i).classList.add('show');
+      }, (i - 1) * 80);
+    }
+  }, 4200);
+}
+
+</script>
+
+<style>
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+</style>
+</body>
+</html>

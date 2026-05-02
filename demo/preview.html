@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>叙事引擎 · 观众端体验预览</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+body { background: #080810; }
+.preview-layout { display:flex; height:calc(100vh - 56px); overflow:hidden; }
+.viewer-area { flex:1; display:flex; flex-direction:column; background:#08080f; overflow:hidden; min-width:0; }
+.state-panel { width:272px; min-width:272px; border-left:1px solid var(--border); overflow-y:auto; padding:16px; background:var(--surface); }
+
+/* ── Video ── */
+.video-placeholder { height:180px; background:linear-gradient(135deg,#1a0f0a 0%,#2d1a10 40%,#1a0e1e 100%); display:flex; align-items:center; justify-content:center; flex-shrink:0; position:relative; overflow:hidden; }
+.video-overlay { position:absolute; inset:0; background:linear-gradient(180deg,transparent 30%,#08080f 100%); }
+.video-badge { position:absolute; top:10px; left:12px; z-index:2; display:flex; align-items:center; gap:6px; padding:4px 10px; background:rgba(0,0,0,0.55); border-radius:6px; font-size:11px; color:rgba(255,255,255,0.7); border:1px solid rgba(255,255,255,0.1); }
+.live-dot { width:7px; height:7px; border-radius:50%; background:var(--red); animation:livePulse 1.5s infinite; }
+@keyframes livePulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* ── Story ── */
+.story-area { flex:1; overflow-y:auto; padding:14px 18px; display:flex; flex-direction:column; gap:9px; }
+.msg-narrator { background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.07); border-radius:8px; padding:9px 13px; font-size:13px; color:rgba(255,255,255,0.45); font-style:italic; line-height:1.75; }
+.msg-character { display:flex; flex-direction:column; gap:5px; }
+.msg-character .speaker-label { display:flex; align-items:center; gap:7px; font-size:11px; font-weight:600; }
+.msg-character .bubble { background:var(--surface2); border:1px solid var(--border); border-radius:8px; border-top-left-radius:2px; padding:9px 13px; font-size:13px; line-height:1.75; color:var(--text); }
+.msg-viewer { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+.msg-viewer .viewer-label { font-size:11px; color:var(--text-muted); }
+.msg-viewer .bubble { background:rgba(201,168,76,0.1); border:1px solid rgba(201,168,76,0.22); border-radius:8px; border-top-right-radius:2px; padding:9px 13px; font-size:13px; line-height:1.75; color:var(--text); max-width:82%; }
+
+/* ── NL analysis card ── */
+.msg-analysis { border:1px solid rgba(124,92,252,0.3); border-radius:10px; background:rgba(124,92,252,0.06); overflow:hidden; animation:analysisReveal 0.35s ease; }
+@keyframes analysisReveal { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+.analysis-header { display:flex; align-items:center; gap:7px; padding:9px 13px 8px; border-bottom:1px solid rgba(124,92,252,0.15); }
+.analysis-body { padding:11px 13px; display:flex; flex-direction:column; gap:10px; }
+.analysis-section-label { font-size:10px; font-weight:600; letter-spacing:0.5px; color:#a78bfa; text-transform:uppercase; margin-bottom:4px; }
+.intent-tag { display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border-radius:20px; font-size:12px; font-weight:500; }
+.rule-quote { font-size:12px; color:var(--text-muted); line-height:1.7; padding:8px 10px; background:rgba(255,255,255,0.03); border-radius:6px; border-left:2px solid rgba(124,92,252,0.4); }
+.var-row { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+.var-row:last-child { margin-bottom:0; }
+.var-bar-track { flex:1; height:4px; background:rgba(255,255,255,0.07); border-radius:2px; overflow:hidden; }
+.var-bar-fill { height:100%; border-radius:2px; transition:width 0.7s ease; }
+.analysis-threshold { display:flex; align-items:flex-start; gap:6px; padding:7px 10px; background:rgba(201,168,76,0.07); border:1px solid rgba(201,168,76,0.2); border-radius:7px; font-size:11px; color:rgba(201,168,76,0.85); line-height:1.6; }
+
+/* ── Stage banner ── */
+.stage-banner { display:flex; align-items:center; gap:8px; padding:6px 13px; border-radius:8px; font-size:12px; margin:4px 0 2px; }
+.stage-banner.choice-type { background:rgba(201,168,76,0.07); border:1px solid rgba(201,168,76,0.2); color:rgba(201,168,76,0.9); }
+.stage-banner.nl-type { background:rgba(124,92,252,0.07); border:1px solid rgba(124,92,252,0.25); color:#a78bfa; }
+
+/* ── Choice ── */
+.choice-area { padding:11px 18px 12px; border-top:1px solid var(--border); background:rgba(8,8,16,0.95); flex-shrink:0; }
+.choice-prompt { font-size:12px; color:var(--text-muted); margin-bottom:7px; }
+.choice-options { display:flex; flex-direction:column; gap:6px; }
+.choice-btn { padding:9px 13px; border-radius:8px; background:var(--surface2); border:1px solid var(--border); color:var(--text); font-size:13px; cursor:pointer; transition:all 0.15s; text-align:left; display:flex; align-items:center; gap:9px; }
+.choice-btn:hover { border-color:var(--gold); color:var(--gold); background:rgba(201,168,76,0.06); }
+.choice-btn .effect-tag { margin-left:auto; font-size:10px; color:var(--text-muted); white-space:nowrap; }
+
+/* ── NL input ── */
+.nl-area { padding:11px 18px 12px; border-top:1px solid rgba(124,92,252,0.2); background:rgba(8,8,16,0.95); flex-shrink:0; display:none; }
+.nl-hint { font-size:11px; color:#a78bfa; margin-bottom:7px; display:flex; align-items:center; gap:5px; }
+.nl-input-row { display:flex; gap:8px; }
+.nl-input { flex:1; background:rgba(124,92,252,0.06); border:1px solid rgba(124,92,252,0.25); border-radius:8px; padding:9px 13px; color:var(--text); font-size:13px; outline:none; transition:border-color 0.15s; font-family:'Noto Serif SC',serif; }
+.nl-input:focus { border-color:rgba(124,92,252,0.5); }
+.nl-send { padding:9px 16px; background:rgba(124,92,252,0.8); color:#fff; border:none; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer; transition:all 0.15s; flex-shrink:0; }
+.nl-send:hover { background:#7c5cfc; }
+.nl-send:disabled { opacity:0.4; cursor:not-allowed; }
+
+/* ── State panel ── */
+.state-var-item { margin-bottom:11px; }
+.state-var-name { font-size:11px; color:var(--text-muted); margin-bottom:3px; display:flex; justify-content:space-between; align-items:center; }
+.state-var-val { font-size:13px; font-weight:700; color:var(--text); }
+.state-bar-track { height:4px; background:var(--surface2); border-radius:2px; overflow:hidden; }
+.state-bar-fill { height:100%; border-radius:2px; transition:width 0.6s ease; }
+.delta-badge { font-size:10px; font-weight:600; padding:1px 5px; border-radius:4px; }
+.delta-up { background:rgba(76,175,124,0.15); color:var(--green); }
+.delta-down { background:rgba(232,84,84,0.15); color:var(--red); }
+
+/* ── Thinking dots ── */
+.thinking-dots { display:inline-flex; gap:3px; align-items:center; padding:8px 14px; background:var(--surface2); border-radius:8px; }
+.thinking-dot { width:5px; height:5px; border-radius:50%; background:var(--text-muted); animation:thinkDot 1.2s infinite; }
+.thinking-dot:nth-child(2){animation-delay:0.2s} .thinking-dot:nth-child(3){animation-delay:0.4s}
+@keyframes thinkDot{0%,80%,100%{transform:scale(0.6);opacity:0.4}40%{transform:scale(1);opacity:1}}
+
+.notice-bar { background:rgba(201,168,76,0.07); border-bottom:1px solid rgba(201,168,76,0.18); padding:6px 18px; font-size:11px; color:rgba(201,168,76,0.75); display:flex; align-items:center; gap:7px; flex-shrink:0; }
+.fade-in { animation:fadeIn 0.25s ease; }
+@keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="index.html" class="nav-logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+    </svg>
+    叙事引擎
+  </a>
+  <div class="nav-divider"></div>
+  <div class="nav-breadcrumb">
+    <a href="overview.html">甄嬛传</a>
+    <span>›</span>
+    <span class="current">宫廷初局 · 观众端预览</span>
+  </div>
+  <div class="nav-spacer"></div>
+  <a href="package.html" class="nav-btn nav-btn-ghost">← 配置包</a>
+  <a href="index.html" class="nav-btn nav-btn-ghost">返回总览</a>
+</nav>
+
+<div class="preview-layout">
+
+  <div class="viewer-area">
+
+    <div class="notice-bar">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      以下体验基于已注入的叙事配置包运行 · 右侧面板展示状态变量变化（演示用可见）
+    </div>
+
+    <div class="video-placeholder">
+      <div class="video-badge"><div class="live-dot"></div>互动模式</div>
+      <div style="position:relative;z-index:1;text-align:center;">
+        <div style="font-size:16px;font-weight:600;color:var(--gold);font-family:'Noto Serif SC',serif;margin-bottom:4px;">甄嬛传 · 御花园风波</div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.45);">互动叙事章节 · 宫廷初局</div>
+      </div>
+      <div class="video-overlay"></div>
+    </div>
+
+    <div class="story-area" id="storyArea"></div>
+
+    <div class="choice-area" id="choiceArea" style="display:none;"></div>
+
+    <div class="nl-area" id="nlArea">
+      <div class="nl-hint">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        替甄嬛回应安陵容——输入她此刻会说的话，AI 将实时分析输入意图并调整状态变量
+      </div>
+      <div class="nl-input-row">
+        <input class="nl-input" id="nlInput"
+          placeholder="例如：我没事，沉住气就好……"
+          maxlength="60"
+          onkeydown="if(event.key==='Enter')sendNL()"
+          oninput="document.getElementById('nlSendBtn').disabled=!this.value.trim()"/>
+        <button class="nl-send" id="nlSendBtn" onclick="sendNL()" disabled>发送</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Right panel ── -->
+  <div class="state-panel">
+    <div class="section-title" style="margin-bottom:12px;">实时状态变量</div>
+    <div id="stateVars"></div>
+
+    <hr style="margin:14px 0;">
+
+    <div class="section-title" style="margin-bottom:10px;">互动层级说明</div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+      <div style="background:rgba(201,168,76,0.06);border:1px solid rgba(201,168,76,0.18);border-radius:8px;padding:9px 11px;font-size:11px;line-height:1.65;color:var(--text-muted);">
+        <div style="color:var(--gold);font-weight:600;margin-bottom:3px;">🔀 选项互动 → 结构层</div>
+        直接改变剧情走向，触发不同分支，影响状态变量数值
+      </div>
+      <div style="background:rgba(124,92,252,0.06);border:1px solid rgba(124,92,252,0.2);border-radius:8px;padding:9px 11px;font-size:11px;line-height:1.65;color:var(--text-muted);">
+        <div style="color:#a78bfa;font-weight:600;margin-bottom:3px;">💬 自然语言 → 演绎层</div>
+        不改变剧情结构，但 AI 分析输入意图，动态调整变量，影响后续角色态度与分支触发
+      </div>
+    </div>
+
+    <hr style="margin:14px 0;">
+
+    <div class="section-title" style="margin-bottom:8px;">本局互动记录</div>
+    <div id="choiceLog" style="display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--text-muted);"></div>
+  </div>
+
+</div>
+
+<script src="data.js"></script>
+<script>
+// ── State ────────────────────────────────────────────────────
+let stateVars = JSON.parse(JSON.stringify(DEMO_DATA.stateVariables));
+let stage = 0;
+let choiceStage = 1;
+let nlUsed = false;
+let choiceLog = [];
+
+// ── NL Analysis Engine ───────────────────────────────────────
+const NL_RULES = [
+  {
+    test: /忍|沉住|坚持|不怕|要强|稳住|冷静|撑/,
+    intent: '坚定自持 · 压力下的意志',
+    intentColor: '#c9a84c',
+    intentBg: 'rgba(201,168,76,0.12)',
+    rule: '「当用户表达角色的隐忍与自我克制时，对话者感受到稳重，信任关系因此加深」',
+    deltas: { anlingrong_trust: 5, reputation: 1 },
+    deltaDisplay: [
+      { name: '对安陵容信任度', id: 'anlingrong_trust', d: +5, color: '#7c9fd4' },
+      { name: '宫中声望', id: 'reputation', d: +1, color: '#c9a84c' },
+    ],
+    getThreshold(vars) {
+      const v = vars.find(x => x.id === 'anlingrong_trust');
+      if (!v) return null;
+      const newVal = Math.min(v.max, v.value + 5);
+      const need = 70 - newVal;
+      return need > 0
+        ? `对安陵容信任度将达 ${newVal}，再累积 ${need} 可触发「同盟有成」结局线`
+        : `对安陵容信任度已达 ${newVal}，「同盟有成」结局线触发条件就绪`;
+    },
+    response: '（甄嬛轻轻点头，神色平静，袖中的手指慢慢松开）没事的，陵容。宫里规矩如此，我既然进了这个门，便得学着走稳。',
+  },
+  {
+    test: /委屈|难受|难过|苦|心疼|害怕|怕|难熬|心里|心中.*疼/,
+    intent: '情感流露 · 真实的脆弱',
+    intentColor: '#7c9fd4',
+    intentBg: 'rgba(124,159,212,0.12)',
+    rule: '「当用户让角色展露内心的真实情绪时，对话者的共情加深，双方的情感联结因真诚而加固」',
+    deltas: { anlingrong_trust: 4, huangshang_favor: -1 },
+    deltaDisplay: [
+      { name: '对安陵容信任度', id: 'anlingrong_trust', d: +4, color: '#7c9fd4' },
+      { name: '皇上宠爱度', id: 'huangshang_favor', d: -1, color: '#c9a84c' },
+    ],
+    getThreshold() {
+      return '皇上宠爱度略微下降——情绪外露在宫中是双刃剑';
+    },
+    response: '（甄嬛沉默片刻，抬眸，眼底有一丝藏不住的疲倦）说不苦，那是假的。只是……这里的苦，哭出来也没用，不如咽下去。',
+  },
+  {
+    test: /气|愤|恨|华妃|讨厌|厌恶|出气|报仇|可恶|欺人/,
+    intent: '情绪激动 · 愤慨与不满',
+    intentColor: '#e85454',
+    intentBg: 'rgba(232,84,84,0.1)',
+    rule: '「当用户让角色宣泄对华妃的不满时，与华妃的关系进一步紧绷，但与共情者的信任因此加深」',
+    deltas: { huafei_rel: -2, anlingrong_trust: 3 },
+    deltaDisplay: [
+      { name: '与华妃关系值', id: 'huafei_rel', d: -2, color: '#e85454' },
+      { name: '对安陵容信任度', id: 'anlingrong_trust', d: +3, color: '#7c9fd4' },
+    ],
+    getThreshold(vars) {
+      const v = vars.find(x => x.id === 'huafei_rel');
+      if (!v) return null;
+      const newVal = Math.max(v.min, v.value - 2);
+      return newVal <= 20
+        ? `与华妃关系值已降至 ${newVal}，「华妃敌对」结局线已在临界`
+        : `与华妃关系值降至 ${newVal}，再降 ${newVal - 20} 点将触发「华妃敌对」结局线`;
+    },
+    response: '（甄嬛抬起头，眸中有一丝克制不住的锋利，随即又压下去）陵容，你说得对。她那些话……我都记着呢。',
+  },
+];
+
+const NL_DEFAULT = {
+  intent: '关怀与安慰 · 情感支持',
+  intentColor: '#4caf7c',
+  intentBg: 'rgba(76,175,124,0.1)',
+  rule: '「当用户表达对角色的关心与理解时，角色感受到真诚，双方情感联结自然加深」',
+  deltas: { anlingrong_trust: 4 },
+  deltaDisplay: [
+    { name: '对安陵容信任度', id: 'anlingrong_trust', d: +4, color: '#7c9fd4' },
+  ],
+  getThreshold(vars) {
+    const v = vars.find(x => x.id === 'anlingrong_trust');
+    if (!v) return null;
+    const newVal = Math.min(v.max, v.value + 4);
+    const need = 70 - newVal;
+    return need > 0
+      ? `对安陵容信任度将达 ${newVal}，再累积 ${need} 可触发「同盟有成」结局线`
+      : `对安陵容信任度已达 ${newVal}，「同盟有成」结局线触发条件就绪`;
+  },
+  response: '（甄嬛望着安陵容，沉默片刻后轻轻点头）谢谢你，陵容。这宫里，能听到这样一句话，已经难得了。',
+};
+
+function analyzeInput(text) {
+  for (const rule of NL_RULES) {
+    if (rule.test.test(text)) return rule;
+  }
+  return NL_DEFAULT;
+}
+
+// ── State rendering ──────────────────────────────────────────
+function renderStateVars(deltasMap) {
+  const el = document.getElementById('stateVars');
+  el.innerHTML = stateVars.map(v => {
+    const pct = ((v.value - v.min) / (v.max - v.min)) * 100;
+    const d = deltasMap && deltasMap[v.id];
+    return `
+      <div class="state-var-item">
+        <div class="state-var-name">
+          <span>${v.name}</span>
+          <div style="display:flex;align-items:center;gap:4px;">
+            ${d ? `<span class="delta-badge ${d > 0 ? 'delta-up' : 'delta-down'}">${d > 0 ? '+' : ''}${d}</span>` : ''}
+            <span class="state-var-val">${v.value}</span>
+          </div>
+        </div>
+        <div class="state-bar-track">
+          <div class="state-bar-fill" style="width:${Math.max(0,Math.min(100,pct))}%;background:${v.color};"></div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function applyDelta(deltasMap, cb) {
+  Object.entries(deltasMap).forEach(([id, d]) => {
+    const v = stateVars.find(x => x.id === id);
+    if (v) v.value = Math.max(v.min, Math.min(v.max, v.value + d));
+  });
+  renderStateVars(deltasMap);
+  setTimeout(() => { renderStateVars(null); if(cb) cb(); }, 2200);
+}
+
+// ── Message helpers ──────────────────────────────────────────
+function charAvatar(name, color) {
+  return `<div style="width:16px;height:16px;border-radius:50%;background:${color}22;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:${color};">${name[0]}</div>`;
+}
+
+function appendMsg(html, cls, delay) {
+  return new Promise(r => setTimeout(() => {
+    const area = document.getElementById('storyArea');
+    const el = document.createElement('div');
+    el.className = cls + ' fade-in';
+    el.innerHTML = html;
+    area.appendChild(el);
+    area.scrollTop = area.scrollHeight;
+    r(el);
+  }, delay || 0));
+}
+
+function appendNarrator(text, delay) {
+  return appendMsg(`<div class="msg-narrator">${text}</div>`, 'msg-wrap', delay);
+}
+function appendCharacter(name, color, text, delay) {
+  return appendMsg(`
+    <div class="msg-character">
+      <div class="speaker-label">${charAvatar(name,color)}<span style="color:${color};">${name}</span></div>
+      <div class="bubble">${text}</div>
+    </div>`, 'msg-wrap', delay);
+}
+function appendViewerChoice(text, delay) {
+  return appendMsg(`
+    <div class="msg-viewer">
+      <div class="viewer-label">你的选择</div>
+      <div class="bubble">${text}</div>
+    </div>`, 'msg-wrap', delay);
+}
+function appendViewerNL(text, delay) {
+  return appendMsg(`
+    <div class="msg-viewer">
+      <div class="viewer-label">你替甄嬛说</div>
+      <div class="bubble">${text}</div>
+    </div>`, 'msg-wrap', delay);
+}
+
+function appendThinking(name, color) {
+  const area = document.getElementById('storyArea');
+  const el = document.createElement('div');
+  el.className = 'msg-wrap fade-in';
+  el.innerHTML = `
+    <div class="msg-character">
+      <div class="speaker-label">${charAvatar(name,color)}<span style="color:${color};">${name}</span></div>
+      <div class="thinking-dots">
+        <div class="thinking-dot"></div><div class="thinking-dot"></div><div class="thinking-dot"></div>
+      </div>
+    </div>`;
+  area.appendChild(el);
+  area.scrollTop = area.scrollHeight;
+  return el;
+}
+
+function appendStageBanner(type, text) {
+  return appendMsg(`<div class="stage-banner ${type}-type">${text}</div>`, 'msg-wrap', 0);
+}
+
+function buildAnalysisCard(analysis, inputText) {
+  const varRows = analysis.deltaDisplay.map(item => {
+    const v = stateVars.find(x => x.id === item.id);
+    if (!v) return '';
+    const pct = ((v.value - v.min) / (v.max - v.min)) * 100;
+    const label = item.d > 0 ? `<span class="delta-badge delta-up">+${item.d}</span>` : `<span class="delta-badge delta-down">${item.d}</span>`;
+    return `
+      <div class="var-row">
+        <div style="font-size:11px;color:var(--text-muted);width:106px;flex-shrink:0;">${item.name}</div>
+        <div class="var-bar-track">
+          <div class="var-bar-fill" style="width:${Math.max(0,Math.min(100,pct))}%;background:${item.color};"></div>
+        </div>
+        <div style="font-size:11px;color:var(--text);font-weight:600;width:24px;text-align:right;flex-shrink:0;">${v.value}</div>
+        ${label}
+      </div>`;
+  }).join('');
+
+  const threshold = analysis.getThreshold(stateVars);
+  const thresholdHtml = threshold ? `
+    <div class="analysis-threshold">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:1px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      ${threshold}
+    </div>` : '';
+
+  return `
+    <div class="msg-analysis">
+      <div class="analysis-header">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span style="font-size:11px;font-weight:600;color:#a78bfa;">AI 分析 · 自然语言输入</span>
+        <span style="margin-left:auto;font-size:10px;color:var(--text-dim);">演绎层处理</span>
+      </div>
+      <div class="analysis-body">
+        <div>
+          <div class="analysis-section-label">检测意图</div>
+          <div class="intent-tag" style="background:${analysis.intentBg};color:${analysis.intentColor};border:1px solid ${analysis.intentColor}44;">
+            <div style="width:7px;height:7px;border-radius:50%;background:${analysis.intentColor};flex-shrink:0;"></div>
+            ${analysis.intent}
+          </div>
+        </div>
+        <div>
+          <div class="analysis-section-label">触发演绎规则</div>
+          <div class="rule-quote">${analysis.rule}</div>
+        </div>
+        <div>
+          <div class="analysis-section-label">状态变量调整</div>
+          ${varRows}
+        </div>
+        ${thresholdHtml}
+      </div>
+    </div>`;
+}
+
+// ── Choice helpers ────────────────────────────────────────────
+function showChoice(prompt, options) {
+  const ca = document.getElementById('choiceArea');
+  ca.style.display = 'block';
+  ca.innerHTML = `
+    <div class="choice-prompt">${prompt}</div>
+    <div class="choice-options">
+      ${options.map((o, i) => `
+        <button class="choice-btn" onclick="makeChoice(${i})">
+          <span style="color:var(--gold);font-weight:700;min-width:16px;">${String.fromCharCode(65+i)}</span>
+          <span>${o.text}</span>
+          <span class="effect-tag">${o.effect}</span>
+        </button>`).join('')}
+    </div>`;
+}
+function hideChoice() { document.getElementById('choiceArea').style.display = 'none'; }
+function showNL() { document.getElementById('nlArea').style.display = 'block'; }
+function hideNL() { document.getElementById('nlArea').style.display = 'none'; }
+
+function updateLog(entry) {
+  choiceLog.push(entry);
+  const el = document.getElementById('choiceLog');
+  el.innerHTML = choiceLog.map(c => `<div style="padding:4px 0;border-bottom:1px solid var(--border);">${c}</div>`).join('');
+}
+
+// ── Story flow ────────────────────────────────────────────────
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function startStory() {
+  // ── Intro ──
+  await sleep(300);
+  await appendNarrator('御花园，春日午后，阳光透过枝叶洒下斑驳光影，花香弥散，一片宁静。');
+  await sleep(700);
+  await appendCharacter('流朱', '#aaa', '（轻声道）主子，这园里的芍药开得真好看。');
+  await sleep(700);
+  await appendCharacter('甄嬛', '#c9a84c', '（轻轻点头，眸中有片刻的松弛）嗯，宫里虽处处规矩，好在这花开得自在。');
+  await sleep(800);
+  await appendNarrator('话音未落，远处传来脚步声，华妃携一众宫女行来，锦衣华服，气势逼人……');
+  await sleep(800);
+  await appendCharacter('华妃', '#e85454', '（眼神扫过甄嬛，嘴角微扬）哟，这不是我们新晋的甄答应嘛。在这里独自赏花呢？');
+  await sleep(700);
+  await appendCharacter('甄嬛', '#c9a84c', '（转身见礼）华妃娘娘万福。');
+  await sleep(700);
+  await appendCharacter('华妃', '#e85454', '（漫不经心）倒是悠闲。汉臣家的女儿，第一次进这御花园，想必是没见过这样的排场吧——至少花儿不嫌你出身低。');
+  await sleep(700);
+  await appendNarrator('话语刻薄，宫人们俱垂首。安陵容自回廊处走来，见到这一幕，神情复杂，始终未曾出声。');
+  await sleep(500);
+
+  // ── Choice node 1: 选项互动 ──
+  await appendStageBanner('choice', '🔀 选项互动节点 · 结构层决策 — 你的选择将直接改变剧情走向');
+  await sleep(200);
+  stage = 1;
+  showChoice('华妃当众讽刺，甄嬛将如何回应？', [
+    { text: '当场回击，以牙还牙', effect: '与华妃 −3 · 声望 +1' },
+    { text: '忍辱退让，低头行礼', effect: '皇后好感 +1 · 稳健' },
+    { text: '以退为进，言中有刺', effect: '皇后好感 +2 · 与华妃 +1' },
+  ]);
+}
+
+const choiceResponses = [
+  {
+    msgs: [
+      { fn: appendViewerChoice, args: ['当场回击，以牙还牙'] },
+      { fn: appendCharacter, args: ['甄嬛','#c9a84c','（抬眸，声音略带颤意）娘娘此话何意？嫔妾虽出身汉臣，也是皇上亲口赐名入宫，不知哪里当得如此讽刺？'] },
+      { fn: appendNarrator, args: ['华妃神色一变，宫人皆色变。气氛骤然凝固，良久，华妃冷哼一声，携人离去。'] },
+    ],
+    deltas: { huafei_rel: -3, reputation: 1, huangshang_favor: -1 },
+    log: '🔀 选项：当场回击 → 与华妃 −3 · 声望 +1',
+  },
+  {
+    msgs: [
+      { fn: appendViewerChoice, args: ['忍辱退让，低头行礼'] },
+      { fn: appendCharacter, args: ['甄嬛','#c9a84c','（低头行礼，声音平静）是，娘娘教训得是。嫔妾记下了。'] },
+      { fn: appendNarrator, args: ['华妃轻哼一声，携宫人扬长而去。甄嬛默默目送，袖中双手悄悄握紧。'] },
+    ],
+    deltas: { huafei_rel: 0, huanghou_rel: 1, reputation: -1 },
+    log: '🔀 选项：忍辱退让 → 皇后好感 +1',
+  },
+  {
+    msgs: [
+      { fn: appendViewerChoice, args: ['以退为进，言中有刺'] },
+      { fn: appendCharacter, args: ['甄嬛','#c9a84c','（莞尔一笑，从容一福）娘娘说的是，嫔妾出身浅薄，许多地方尚需学习。御花园如此风光，能与娘娘同赏，嫔妾甚感荣幸。'] },
+      { fn: appendNarrator, args: ['华妃微微一顿，挑不出错处，冷哼一声离去。皇后在廊下，似乎轻轻颔了颔首。'] },
+    ],
+    deltas: { huafei_rel: 1, huanghou_rel: 2, reputation: 1 },
+    log: '🔀 选项：以退为进 → 皇后好感 +2 · 与华妃 +1',
+  },
+];
+
+async function makeChoice(idx) {
+  if (choiceStage === 2) { makeSecondChoice(idx); return; }
+  choiceStage = 2;
+  hideChoice();
+  stage = 2;
+
+  const resp = choiceResponses[idx];
+  updateLog(resp.log);
+
+  for (const m of resp.msgs) {
+    await sleep(650);
+    await m.fn(...m.args);
+  }
+  applyDelta(resp.deltas);
+  await sleep(1800);
+
+  // ── Transition to NL node ──
+  await appendNarrator('是夜，碎玉轩。安陵容独自来访，神情有些犹豫，在门口站了片刻才进来。');
+  await sleep(700);
+  await appendCharacter('安陵容', '#7c9fd4', '（轻声）嬛嬛，今日在御花园那些话……你心里，可好受些了？');
+  await sleep(600);
+  await appendNarrator('（安陵容的眼神里有几分真诚，也有几分试探。）');
+  await sleep(500);
+
+  // ── NL node ──
+  await appendStageBanner('nl', '💬 自然语言互动节点 · 演绎层 — 替甄嬛回应，AI 将分析你的输入意图');
+  await sleep(200);
+  stage = 3;
+  showNL();
+}
+
+async function sendNL() {
+  const input = document.getElementById('nlInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  document.getElementById('nlSendBtn').disabled = true;
+  hideNL();
+  nlUsed = true;
+
+  await appendViewerNL(text);
+  updateLog(`💬 自然语言：「${text.slice(0,18)}${text.length>18?'…':''}」`);
+
+  await sleep(400);
+  const thinking = appendThinking('甄嬛', '#c9a84c');
+  await sleep(1400);
+  thinking.remove();
+
+  const analysis = analyzeInput(text);
+
+  // Character responds first
+  await appendCharacter('甄嬛', '#c9a84c', analysis.response);
+  await sleep(600);
+
+  // Then analysis card
+  const area = document.getElementById('storyArea');
+  const card = document.createElement('div');
+  card.innerHTML = buildAnalysisCard(analysis, text);
+  area.appendChild(card);
+  area.scrollTop = area.scrollHeight;
+
+  // Apply deltas (after card shown so bars animate on top of new values)
+  await sleep(300);
+  applyDelta(analysis.deltas);
+
+  updateLog(`  └ 检测意图：${analysis.intent.split('·')[0].trim()} → 变量调整`);
+
+  await sleep(2000);
+  await appendNarrator('（两人沉默片刻，夜色将一切压得很低，只有烛火轻轻摇曳。）');
+  await sleep(800);
+  await appendCharacter('安陵容', '#7c9fd4', '（迟疑片刻）其实……我想着，往后我们若能互相守望，在这宫里或许能走得稳一些。');
+  await sleep(500);
+
+  // ── Choice node 2: 选项互动 ──
+  await appendStageBanner('choice', '🔀 选项互动节点 · 结构层决策 — 结盟与否，将决定后续剧情走向');
+  await sleep(200);
+  stage = 3;
+  choiceStage = 2;
+  showChoice('安陵容提议互相扶持，甄嬛将如何回应？', [
+    { text: '欣然接受，结为盟友', effect: '信任度 +3' },
+    { text: '婉言谢绝，保持独立', effect: '信任度 +1' },
+    { text: '言语试探，观察反应', effect: '信任度 −1 · 洞察 +2' },
+  ]);
+}
+
+const choice2Responses = [
+  {
+    msgs: [
+      { fn: appendViewerChoice, args: ['欣然接受，结为盟友'] },
+      { fn: appendCharacter, args: ['甄嬛','#c9a84c','（握住安陵容的手，点头）陵容，有你在，我便不那么孤单了。往后咱们相互守望。'] },
+      { fn: appendNarrator, args: ['安陵容眸中闪过一丝温情，随后低下了头，掩去了更深的神色。'] },
+    ],
+    deltas: { anlingrong_trust: 3 },
+    log: '🔀 选项：欣然结盟 → 对安陵容信任度 +3',
+  },
+  {
+    msgs: [
+      { fn: appendViewerChoice, args: ['婉言谢绝，保持独立'] },
+      { fn: appendCharacter, args: ['甄嬛','#c9a84c','（温和摇头）陵容好意我心领了。这宫中各人有各人的路，我不想牵累你。'] },
+      { fn: appendNarrator, args: ['安陵容神色微滞，点了点头，未再多言。'] },
+    ],
+    deltas: { anlingrong_trust: 1 },
+    log: '🔀 选项：婉言谢绝 → 独立性保持',
+  },
+  {
+    msgs: [
+      { fn: appendViewerChoice, args: ['言语试探，观察反应'] },
+      { fn: appendCharacter, args: ['甄嬛','#c9a84c','（微微一笑）陵容，你说这话……可是真心的？'] },
+      { fn: appendCharacter, args: ['安陵容','#7c9fd4','（神情微顿，眼底掠过一丝慌乱，随即笑道）自然是真心的，嬛嬛何出此言……'] },
+      { fn: appendNarrator, args: ['甄嬛将那一瞬间的慌乱，悄悄记在了心里。'] },
+    ],
+    deltas: { anlingrong_trust: -1, reputation: 1 },
+    log: '🔀 选项：言语试探 → 对安陵容信任度 −1 · 洞察 +1',
+  },
+];
+
+async function makeSecondChoice(idx) {
+  hideChoice();
+  stage = 4;
+
+  const resp = choice2Responses[idx];
+  updateLog(resp.log);
+
+  for (const m of resp.msgs) {
+    await sleep(650);
+    await m.fn(...m.args);
+  }
+  applyDelta(resp.deltas);
+  await sleep(1800);
+
+  // ── End ──
+  const area = document.getElementById('storyArea');
+  const endEl = document.createElement('div');
+  endEl.className = 'msg-narrator fade-in';
+  endEl.innerHTML = '<strong style="color:var(--gold);">【第一局 · 完】</strong> 你的每一个选择，都被宫廷记住了。';
+  area.appendChild(endEl);
+  area.scrollTop = area.scrollHeight;
+
+  await sleep(800);
+  const ca = document.getElementById('choiceArea');
+  ca.style.display = 'block';
+  ca.innerHTML = `
+    <div class="choice-prompt" style="text-align:center;color:var(--gold);">✦ 感谢体验互动叙事 ✦</div>
+    <div style="display:flex;gap:8px;">
+      <button class="choice-btn" style="flex:1;justify-content:center;" onclick="window.location.href='index.html'">返回总览</button>
+      <button class="choice-btn" style="flex:1;justify-content:center;" onclick="resetPreview()">重新体验</button>
+    </div>`;
+}
+
+// ── Reset ────────────────────────────────────────────────────
+function resetPreview() {
+  stage = 0; choiceStage = 1; nlUsed = false; choiceLog = [];
+  stateVars = JSON.parse(JSON.stringify(DEMO_DATA.stateVariables));
+  document.getElementById('storyArea').innerHTML = '';
+  document.getElementById('choiceArea').style.display = 'none';
+  document.getElementById('nlArea').style.display = 'none';
+  document.getElementById('nlInput').value = '';
+  document.getElementById('nlSendBtn').disabled = true;
+  document.getElementById('choiceLog').innerHTML = '';
+  renderStateVars(null);
+  startStory();
+}
+
+// ── Init ────────────────────────────────────────────────────
+renderStateVars(null);
+startStory();
+</script>
+</body>
+</html>
